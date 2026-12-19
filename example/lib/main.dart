@@ -24,6 +24,7 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
   ];
 
   MorphUiStyle _style = MorphUiStyle.cupertino;
+  MorphGlassEffect _glassEffect = MorphGlassEffect.blur;
   MorphNavScrollBehavior _scrollBehavior = MorphNavScrollBehavior.compact;
   bool _useSuperellipse = true;
   bool _rtlPreview = false;
@@ -38,6 +39,12 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
     4,
     (_) => ScrollController(),
   );
+
+  @override
+  void initState() {
+    super.initState();
+    MorphLiquidGlassShader.prewarm();
+  }
 
   @override
   void dispose() {
@@ -92,6 +99,7 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
       extensions: <ThemeExtension<dynamic>>[
         MorphNavThemeData(
           style: _style,
+          glassEffect: _glassEffect,
           useSuperellipse: _useSuperellipse,
           scrollBehavior: _scrollBehavior,
         ),
@@ -203,6 +211,7 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
                 return _ControlsTab(
                   controller: _scrollControllers[tabIndex],
                   style: _style,
+                  glassEffect: _glassEffect,
                   scrollBehavior: _scrollBehavior,
                   useSuperellipse: _useSuperellipse,
                   rtlPreview: _rtlPreview,
@@ -210,6 +219,7 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
                   seedColors: _seedColors,
                   seedIndex: _seedIndex,
                   onStyleChanged: (s) => setState(() => _style = s),
+                  onGlassEffectChanged: (g) => setState(() => _glassEffect = g),
                   onScrollBehaviorChanged: (b) =>
                       setState(() => _scrollBehavior = b),
                   onSuperellipseChanged: (v) =>
@@ -312,6 +322,7 @@ class _ControlsTab extends StatelessWidget {
   const _ControlsTab({
     required this.controller,
     required this.style,
+    required this.glassEffect,
     required this.scrollBehavior,
     required this.useSuperellipse,
     required this.rtlPreview,
@@ -319,6 +330,7 @@ class _ControlsTab extends StatelessWidget {
     required this.seedColors,
     required this.seedIndex,
     required this.onStyleChanged,
+    required this.onGlassEffectChanged,
     required this.onScrollBehaviorChanged,
     required this.onSuperellipseChanged,
     required this.onRtlChanged,
@@ -329,6 +341,7 @@ class _ControlsTab extends StatelessWidget {
 
   final ScrollController controller;
   final MorphUiStyle style;
+  final MorphGlassEffect glassEffect;
   final MorphNavScrollBehavior scrollBehavior;
   final bool useSuperellipse;
   final bool rtlPreview;
@@ -336,6 +349,7 @@ class _ControlsTab extends StatelessWidget {
   final List<Color> seedColors;
   final int seedIndex;
   final ValueChanged<MorphUiStyle> onStyleChanged;
+  final ValueChanged<MorphGlassEffect> onGlassEffectChanged;
   final ValueChanged<MorphNavScrollBehavior> onScrollBehaviorChanged;
   final ValueChanged<bool> onSuperellipseChanged;
   final ValueChanged<bool> onRtlChanged;
@@ -370,6 +384,30 @@ class _ControlsTab extends StatelessWidget {
           ],
           selected: <MorphUiStyle>{style},
           onSelectionChanged: (s) => onStyleChanged(s.first),
+        ),
+        const SizedBox(height: 16),
+        Text('Glass Effect (Cupertino)', style: textTheme.titleMedium),
+        const SizedBox(height: 4),
+        Text(
+          MorphLiquidGlassShader.isSupported
+              ? 'Impeller shader filter active'
+              : 'Shader filter unsupported on this backend — auto-falls back to blur',
+          style: textTheme.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        SegmentedButton<MorphGlassEffect>(
+          segments: const <ButtonSegment<MorphGlassEffect>>[
+            ButtonSegment<MorphGlassEffect>(
+              value: MorphGlassEffect.blur,
+              label: Text('Blur'),
+            ),
+            ButtonSegment<MorphGlassEffect>(
+              value: MorphGlassEffect.shader,
+              label: Text('Liquid Shader'),
+            ),
+          ],
+          selected: <MorphGlassEffect>{glassEffect},
+          onSelectionChanged: (s) => onGlassEffectChanged(s.first),
         ),
         const SizedBox(height: 20),
         Text('Action Island Mode', style: textTheme.titleMedium),
