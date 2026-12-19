@@ -21,6 +21,11 @@ enum MorphGlassEffect {
   /// Gaussian blur via [BackdropFilter] (automatically grouped when inside
   /// a [BackdropGroup]).
   blur,
+
+  /// Lightweight optical refraction and Fresnel rim highlight using
+  /// `lib/shaders/liquid_glass.frag` on Impeller, automatically falling back
+  /// to [blur] on Skia, Web, or while the shader is loading.
+  shader,
 }
 
 /// How [AdaptiveMorphNavScaffold] reacts to vertical scrolling inside the body
@@ -56,6 +61,9 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
     this.bottomMargin = 10.0,
     this.islandGap = 10.0,
     this.blurSigma = 19.0,
+    this.shaderRefraction = 0.16,
+    this.shaderDispersion = 0.018,
+    this.shaderRimIntensity = 0.34,
     this.indicatorSpring = const SpringDescription(
       mass: 1.0,
       stiffness: 420.0,
@@ -105,8 +113,20 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
   /// Horizontal gap between the pill dock and the circular action orb.
   final double islandGap;
 
-  /// Gaussian blur radius used for [MorphGlassEffect.blur].
+  /// Gaussian blur radius used for [MorphGlassEffect.blur] (and the inner
+  /// frosted pass of [MorphGlassEffect.shader]).
   final double blurSigma;
+
+  /// Inward edge lens refraction strength used by [MorphGlassEffect.shader].
+  final double shaderRefraction;
+
+  /// Subtle RGB chromatic dispersion multiplier used by
+  /// [MorphGlassEffect.shader].
+  final double shaderDispersion;
+
+  /// Directional Fresnel rim highlight intensity used by
+  /// [MorphGlassEffect.shader].
+  final double shaderRimIntensity;
 
   /// Spring physics controlling the active indicator pill transition and
   /// release snap animation.
@@ -149,6 +169,9 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
     double? bottomMargin,
     double? islandGap,
     double? blurSigma,
+    double? shaderRefraction,
+    double? shaderDispersion,
+    double? shaderRimIntensity,
     SpringDescription? indicatorSpring,
     bool? enableHaptics,
     double? railBreakpoint,
@@ -168,6 +191,9 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
       bottomMargin: bottomMargin ?? this.bottomMargin,
       islandGap: islandGap ?? this.islandGap,
       blurSigma: blurSigma ?? this.blurSigma,
+      shaderRefraction: shaderRefraction ?? this.shaderRefraction,
+      shaderDispersion: shaderDispersion ?? this.shaderDispersion,
+      shaderRimIntensity: shaderRimIntensity ?? this.shaderRimIntensity,
       indicatorSpring: indicatorSpring ?? this.indicatorSpring,
       enableHaptics: enableHaptics ?? this.enableHaptics,
       railBreakpoint: railBreakpoint ?? this.railBreakpoint,
@@ -206,6 +232,15 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
           lerpDouble(bottomMargin, other.bottomMargin, t) ?? bottomMargin,
       islandGap: lerpDouble(islandGap, other.islandGap, t) ?? islandGap,
       blurSigma: lerpDouble(blurSigma, other.blurSigma, t) ?? blurSigma,
+      shaderRefraction:
+          lerpDouble(shaderRefraction, other.shaderRefraction, t) ??
+              shaderRefraction,
+      shaderDispersion:
+          lerpDouble(shaderDispersion, other.shaderDispersion, t) ??
+              shaderDispersion,
+      shaderRimIntensity:
+          lerpDouble(shaderRimIntensity, other.shaderRimIntensity, t) ??
+              shaderRimIntensity,
       indicatorSpring: SpringDescription(
         mass: lerpDouble(indicatorSpring.mass, other.indicatorSpring.mass, t) ??
             indicatorSpring.mass,
@@ -245,6 +280,9 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
         other.bottomMargin == bottomMargin &&
         other.islandGap == islandGap &&
         other.blurSigma == blurSigma &&
+        other.shaderRefraction == shaderRefraction &&
+        other.shaderDispersion == shaderDispersion &&
+        other.shaderRimIntensity == shaderRimIntensity &&
         other.indicatorSpring.mass == indicatorSpring.mass &&
         other.indicatorSpring.stiffness == indicatorSpring.stiffness &&
         other.indicatorSpring.damping == indicatorSpring.damping &&
@@ -253,7 +291,7 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll(<Object>[
         style,
         glassEffect,
         useSuperellipse,
@@ -267,12 +305,15 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
         bottomMargin,
         islandGap,
         blurSigma,
+        shaderRefraction,
+        shaderDispersion,
+        shaderRimIntensity,
         indicatorSpring.mass,
         indicatorSpring.stiffness,
         indicatorSpring.damping,
         enableHaptics,
         railBreakpoint,
-      );
+      ]);
 }
 
 /// Returns whether the resolved UI style is [MorphUiStyle.cupertino].
