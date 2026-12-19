@@ -24,15 +24,25 @@ const List<MorphNavDestination> _destinations = <MorphNavDestination>[
 Widget _wrap({
   required Widget child,
   MorphUiStyle style = MorphUiStyle.material,
+  Brightness brightness = Brightness.light,
+  bool useSuperellipse = true,
   bool disableAnimations = false,
   TextDirection textDirection = TextDirection.ltr,
 }) {
   return MaterialApp(
     theme: ThemeData(
       useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0F766E)),
+      brightness: brightness,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: const Color(0xFF0F766E),
+        brightness: brightness,
+      ),
       extensions: <ThemeExtension<dynamic>>[
-        MorphNavThemeData(style: style, enableHaptics: false),
+        MorphNavThemeData(
+          style: style,
+          useSuperellipse: useSuperellipse,
+          enableHaptics: false,
+        ),
       ],
     ),
     home: MediaQuery(
@@ -354,5 +364,146 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(selectedCalls, <int>[2]);
+  });
+
+  testWidgets(
+      'cupertino superellipse toggle switches between ClipRSuperellipse and ClipRRect',
+      (tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        style: MorphUiStyle.cupertino,
+        useSuperellipse: true,
+        child: MorphFloatingNavBar(
+          destinations: _destinations,
+          selectedIndex: 0,
+          onDestinationSelected: (_) {},
+        ),
+      ),
+    );
+
+    expect(find.byType(ClipRSuperellipse), findsOneWidget);
+    final superellipseDecorated = tester.widgetList<DecoratedBox>(
+      find.descendant(
+        of: find.byType(MorphFloatingNavBar),
+        matching: find.byType(DecoratedBox),
+      ),
+    );
+    expect(
+      superellipseDecorated.any(
+        (d) =>
+            d.decoration is ShapeDecoration &&
+            (d.decoration as ShapeDecoration).shape
+                is RoundedSuperellipseBorder,
+      ),
+      isTrue,
+    );
+
+    await tester.pumpWidget(
+      _wrap(
+        style: MorphUiStyle.cupertino,
+        useSuperellipse: false,
+        child: MorphFloatingNavBar(
+          destinations: _destinations,
+          selectedIndex: 0,
+          onDestinationSelected: (_) {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ClipRSuperellipse), findsNothing);
+    expect(find.byType(ClipRRect), findsOneWidget);
+  });
+
+  testWidgets(
+      'compact mode shrinks dock, hides visible labels, keeps semantics, and avoids overflow',
+      (tester) async {
+    for (final style in MorphUiStyle.values) {
+      for (final brightness in Brightness.values) {
+        await tester.pumpWidget(
+          _wrap(
+            style: style,
+            brightness: brightness,
+            disableAnimations: true,
+            child: MorphFloatingNavBar(
+              destinations: _destinations,
+              selectedIndex: 0,
+              compact: true,
+              onDestinationSelected: (_) {},
+              action: MorphNavAction(
+                icon: Icons.add,
+                tooltip: 'Add',
+                prominence: MorphNavActionProminence.primary,
+                onPressed: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Home'), findsNothing);
+        expect(find.bySemanticsLabel('Home'), findsOneWidget);
+
+        final dockSurface = tester.getSize(
+          find.byType(MorphGlassSurface).first,
+        );
+        expect(dockSurface.height, 48.0);
+        final orbSurface = tester.getSize(
+          find.byType(MorphGlassSurface).last,
+        );
+        expect(orbSurface.height, 48.0);
+      }
+    }
+  });
+
+  testWidgets('dark mode renders material and cupertino orbs cleanly',
+      (tester) async {
+    for (final style in MorphUiStyle.values) {
+      for (final prominence in MorphNavActionProminence.values) {
+        await tester.pumpWidget(
+          _wrap(
+            style: style,
+            brightness: Brightness.dark,
+            child: MorphFloatingNavBar(
+              destinations: _destinations,
+              selectedIndex: 1,
+              onDestinationSelected: (_) {},
+              action: MorphNavAction(
+                icon: Icons.sync,
+                tooltip: 'Sync',
+                prominence: prominence,
+                onPressed: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+    }
+  });
+
+  testWidgets('RTL places pill dock to the right of the circular action orb',
+      (tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        textDirection: TextDirection.rtl,
+        child: MorphFloatingNavBar(
+          destinations: _destinations,
+          selectedIndex: 0,
+          onDestinationSelected: (_) {},
+          action: MorphNavAction(
+            icon: Icons.add,
+            tooltip: 'Add',
+            onPressed: () {},
+          ),
+        ),
+      ),
+    );
+
+    final dockCenter = tester.getCenter(find.byType(MorphGlassSurface).first);
+    final orbCenter = tester.getCenter(find.byTooltip('Add'));
+    expect(dockCenter.dx, greaterThan(orbCenter.dx));
   });
 }

@@ -267,4 +267,233 @@ void main() {
     await tester.pump();
     expect(buildCounts, <int>[3, 2, 0]);
   });
+
+  testWidgets(
+      'scrollBehavior compact minimizes on vertical scroll down, ignores horizontal, and restores on scroll up',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final scrollController = ScrollController();
+    addTearDown(scrollController.dispose);
+    bool? isMinimized;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          useMaterial3: true,
+          extensions: const <ThemeExtension<dynamic>>[
+            MorphNavThemeData(
+              style: MorphUiStyle.cupertino,
+              scrollBehavior: MorphNavScrollBehavior.compact,
+              enableHaptics: false,
+            ),
+          ],
+        ),
+        home: AdaptiveMorphNavScaffold(
+          destinations: _destinations,
+          selectedIndex: 0,
+          onDestinationSelected: (_) {},
+          body: Builder(
+            builder: (context) {
+              isMinimized = MorphNavScope.isMinimizedOf(context);
+              return Column(
+                children: <Widget>[
+                  SizedBox(
+                    height: 80,
+                    child: ListView.builder(
+                      key: const ValueKey<String>('horizontal_list'),
+                      scrollDirection: Axis.horizontal,
+                      itemCount: 20,
+                      itemBuilder: (context, i) => SizedBox(
+                        width: 100,
+                        child: Text('Chip $i'),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView.builder(
+                      key: const ValueKey<String>('vertical_list'),
+                      controller: scrollController,
+                      itemCount: 40,
+                      itemBuilder: (context, i) => SizedBox(
+                        height: 80,
+                        child: Text('Item $i'),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    expect(isMinimized, isFalse);
+
+    // Horizontal scrolling must not minimize the dock.
+    await tester.drag(
+      find.byKey(const ValueKey<String>('horizontal_list')),
+      const Offset(-200, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(isMinimized, isFalse);
+
+    // Vertical scroll down minimizes the dock into compact mode.
+    await tester.drag(
+      find.byKey(const ValueKey<String>('vertical_list')),
+      const Offset(0, -240),
+    );
+    await tester.pumpAndSettle();
+    expect(isMinimized, isTrue);
+    expect(
+      tester.widget<MorphFloatingNavBar>(find.byType(MorphFloatingNavBar)).compact,
+      isTrue,
+    );
+
+    // Vertical scroll up restores expanded mode.
+    await tester.drag(
+      find.byKey(const ValueKey<String>('vertical_list')),
+      const Offset(0, 120),
+    );
+    await tester.pumpAndSettle();
+    expect(isMinimized, isFalse);
+    expect(
+      tester.widget<MorphFloatingNavBar>(find.byType(MorphFloatingNavBar)).compact,
+      isFalse,
+    );
+  });
+
+  testWidgets(
+      'scrollBehavior hide fades dock out, ignores pointers, and restores on tab switch',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    int active = 0;
+    late StateSetter hostSetState;
+    bool? isMinimized;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          useMaterial3: true,
+          extensions: const <ThemeExtension<dynamic>>[
+            MorphNavThemeData(
+              style: MorphUiStyle.material,
+              scrollBehavior: MorphNavScrollBehavior.hide,
+              enableHaptics: false,
+            ),
+          ],
+        ),
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            hostSetState = setState;
+            return AdaptiveMorphNavScaffold(
+              destinations: _destinations,
+              selectedIndex: active,
+              onDestinationSelected: (i) => setState(() => active = i),
+              body: Builder(
+                builder: (context) {
+                  isMinimized = MorphNavScope.isMinimizedOf(context);
+                  return ListView.builder(
+                    key: const ValueKey<String>('hide_list'),
+                    itemCount: 40,
+                    itemBuilder: (context, i) => SizedBox(
+                      height: 80,
+                      child: Text('Line $i'),
+                    ),
+                  );
+                },
+              ),
+            );
+          },
+        ),
+      ),
+    );
+
+    expect(isMinimized, isFalse);
+
+    await tester.drag(
+      find.byKey(const ValueKey<String>('hide_list')),
+      const Offset(0, -240),
+    );
+    await tester.pumpAndSettle();
+    expect(isMinimized, isTrue);
+
+    final opacity = tester.widget<AnimatedOpacity>(
+      find.ancestor(
+        of: find.byType(MorphFloatingNavBar),
+        matching: find.byType(AnimatedOpacity),
+      ),
+    );
+    expect(opacity.opacity, 0.0);
+
+    final ignorePointer = tester.widget<IgnorePointer>(
+      find.ancestor(
+        of: find.byType(MorphFloatingNavBar),
+        matching: find.byType(IgnorePointer),
+      ).first,
+    );
+    expect(ignorePointer.ignoring, isTrue);
+
+    // Changing selectedIndex restores the dock.
+    hostSetState(() => active = 1);
+    await tester.pumpAndSettle();
+    expect(isMinimized, isFalse);
+    final restoredOpacity = tester.widget<AnimatedOpacity>(
+      find.ancestor(
+        of: find.byType(MorphFloatingNavBar),
+        matching: find.byType(AnimatedOpacity),
+      ),
+    );
+    expect(restoredOpacity.opacity, 1.0);
+  });
+
+  testWidgets('RTL wide viewport places NavigationRail on the right of body',
+      (tester) async {
+    tester.view.physicalSize = const Size(840, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          useMaterial3: true,
+          extensions: const <ThemeExtension<dynamic>>[
+            MorphNavThemeData(style: MorphUiStyle.material, enableHaptics: false),
+          ],
+        ),
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: AdaptiveMorphNavScaffold(
+            destinations: _destinations,
+            selectedIndex: 0,
+            onDestinationSelected: (_) {},
+            body: const Center(
+              child: Text('Body Content', key: ValueKey<String>('rtl_body')),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final railCenter = tester.getCenter(find.byType(NavigationRail));
+    final bodyCenter = tester.getCenter(
+      find.byKey(const ValueKey<String>('rtl_body')),
+    );
+    expect(railCenter.dx, greaterThan(bodyCenter.dx));
+  });
 }
