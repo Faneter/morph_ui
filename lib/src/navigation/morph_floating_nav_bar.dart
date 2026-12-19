@@ -1,3 +1,5 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +28,7 @@ class MorphFloatingNavBar extends StatefulWidget {
     this.style,
     this.enableHaptics,
     this.showBottomScrim = true,
+    this.compact = false,
   }) : assert(
           destinations.length > 0,
           'MorphFloatingNavBar requires at least one destination.',
@@ -56,6 +59,10 @@ class MorphFloatingNavBar extends StatefulWidget {
   /// Whether to paint a subtle pointer-transparent bottom fade gradient behind
   /// the floating islands for legibility as content scrolls underneath.
   final bool showBottomScrim;
+
+  /// Whether to display the dock in its minimized icon-only compact form
+  /// (typically driven by [AdaptiveMorphNavScaffold] when scrolling down).
+  final bool compact;
 
   /// Fallback bottom scroll padding for standalone usage outside
   /// [AdaptiveMorphNavScaffold].
@@ -270,36 +277,58 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     final bg = theme.scaffoldBackgroundColor;
 
-    final islandsRow = Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: <Widget>[
-        Expanded(
-          child: SizedBox(
-            height: navTheme.barHeight,
-            child: _buildDock(
-              context,
-              navTheme: navTheme,
-              cs: cs,
-              isDark: isDark,
-              isCupertino: isCupertino,
-              disableAnimations: disableAnimations,
-              isRtl: isRtl,
+    final islandsRow = TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: widget.compact ? 0.0 : 1.0),
+      duration:
+          disableAnimations ? Duration.zero : const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      builder: (context, expandFactor, _) {
+        final currentBarHeight = lerpDouble(
+          navTheme.compactBarHeight,
+          navTheme.barHeight,
+          expandFactor,
+        )!;
+        final currentActionSize = lerpDouble(
+          navTheme.compactActionButtonSize,
+          navTheme.actionButtonSize,
+          expandFactor,
+        )!;
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            Expanded(
+              child: SizedBox(
+                height: currentBarHeight,
+                child: _buildDock(
+                  context,
+                  navTheme: navTheme,
+                  cs: cs,
+                  isDark: isDark,
+                  isCupertino: isCupertino,
+                  disableAnimations: disableAnimations,
+                  isRtl: isRtl,
+                  barHeight: currentBarHeight,
+                  expandFactor: expandFactor,
+                ),
+              ),
             ),
-          ),
-        ),
-        if (widget.action != null) ...<Widget>[
-          SizedBox(width: navTheme.islandGap),
-          _buildActionOrb(
-            context,
-            action: widget.action!,
-            navTheme: navTheme,
-            cs: cs,
-            isDark: isDark,
-            isCupertino: isCupertino,
-            disableAnimations: disableAnimations,
-          ),
-        ],
-      ],
+            if (widget.action != null) ...<Widget>[
+              SizedBox(width: navTheme.islandGap),
+              _buildActionOrb(
+                context,
+                action: widget.action!,
+                navTheme: navTheme,
+                cs: cs,
+                isDark: isDark,
+                isCupertino: isCupertino,
+                disableAnimations: disableAnimations,
+                size: currentActionSize,
+              ),
+            ],
+          ],
+        );
+      },
     );
 
     final Widget groupedRow = isCupertino
@@ -354,39 +383,59 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     required bool isCupertino,
     required bool disableAnimations,
     required bool isRtl,
+    required double barHeight,
+    required double expandFactor,
   }) {
-    final pillDecoration = isCupertino
-        ? BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: isDark
-                  ? <Color>[
-                      Colors.white.withValues(alpha: 0.22),
-                      Colors.white.withValues(alpha: 0.12),
-                    ]
-                  : <Color>[
-                      Colors.white.withValues(alpha: 0.92),
-                      Colors.white.withValues(alpha: 0.72),
-                    ],
-            ),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: isDark ? 0.24 : 0.94),
-              width: 0.7,
-            ),
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.08),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
+    final pillRadius = BorderRadius.circular(barHeight / 2);
+    final indicatorRadius = BorderRadius.circular((barHeight - 8) / 2);
+
+    final Decoration pillDecoration;
+    if (isCupertino) {
+      final gradient = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: isDark
+            ? <Color>[
+                Colors.white.withValues(alpha: 0.22),
+                Colors.white.withValues(alpha: 0.12),
+              ]
+            : <Color>[
+                Colors.white.withValues(alpha: 0.92),
+                Colors.white.withValues(alpha: 0.72),
+              ],
+      );
+      final side = BorderSide(
+        color: Colors.white.withValues(alpha: isDark ? 0.24 : 0.94),
+        width: 0.7,
+      );
+      final shadows = <BoxShadow>[
+        BoxShadow(
+          color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.08),
+          blurRadius: 8,
+          offset: const Offset(0, 2),
+        ),
+      ];
+      pillDecoration = navTheme.useSuperellipse
+          ? ShapeDecoration(
+              shape: RoundedSuperellipseBorder(
+                borderRadius: indicatorRadius,
+                side: side,
               ),
-            ],
-          )
-        : BoxDecoration(
-            color: cs.secondaryContainer,
-            borderRadius: BorderRadius.circular(999),
-          );
+              gradient: gradient,
+              shadows: shadows,
+            )
+          : BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
+              gradient: gradient,
+              border: Border.fromBorderSide(side),
+              boxShadow: shadows,
+            );
+    } else {
+      pillDecoration = BoxDecoration(
+        color: cs.secondaryContainer,
+        borderRadius: BorderRadius.circular(999),
+      );
+    }
 
     final innerContent = Padding(
       padding: const EdgeInsets.all(4),
@@ -449,6 +498,7 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
                             isDark: isDark,
                             isCupertino: isCupertino,
                             disableAnimations: disableAnimations,
+                            expandFactor: expandFactor,
                           ),
                         ),
                     ],
@@ -465,6 +515,7 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
       style: widget.style,
       blurSigma: navTheme.blurSigma,
       isCircle: false,
+      borderRadius: isCupertino ? pillRadius : null,
       child: innerContent,
     );
   }
@@ -478,6 +529,7 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     required bool isDark,
     required bool isCupertino,
     required bool disableAnimations,
+    required double expandFactor,
   }) {
     final Color fg;
     if (isCupertino) {
@@ -488,9 +540,10 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
       fg = selected ? cs.onSecondaryContainer : cs.onSurfaceVariant;
     }
 
+    final iconSize = lerpDouble(22.0, 21.0, expandFactor)!;
     final iconWidget = Icon(
       destination.iconFor(selected: selected),
-      size: 21,
+      size: iconSize,
       color: fg,
     );
 
@@ -527,20 +580,29 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           badgedIcon,
-          const SizedBox(height: 2),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                destination.label,
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.clip,
-                style: labelStyle,
+          if (expandFactor > 0.01)
+            ClipRect(
+              child: Align(
+                alignment: Alignment.topCenter,
+                heightFactor: expandFactor,
+                child: Opacity(
+                  opacity: expandFactor.clamp(0.0, 1.0),
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 2, left: 4, right: 4),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        destination.label,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.clip,
+                        style: labelStyle,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -596,8 +658,8 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     required bool isDark,
     required bool isCupertino,
     required bool disableAnimations,
+    required double size,
   }) {
-    final size = navTheme.actionButtonSize;
     final interactive = action.isInteractive;
     final isPrimary = action.prominence == MorphNavActionProminence.primary;
 
@@ -684,7 +746,7 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     } else {
       innerGlyph = Icon(
         action.icon,
-        key: ValueKey<int>(action.icon.codePoint),
+        key: ValueKey<Object>(action.icon),
         size: 25,
         color: action.enabled ? iconColor : iconColor.withValues(alpha: 0.38),
       );
