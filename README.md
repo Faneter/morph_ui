@@ -11,7 +11,7 @@ dependencies:
   morph_ui:
     git:
       url: git@github.com:<your-user>/morph_ui.git
-      ref: v0.1.3
+      ref: v0.1.4
 ```
 
 ### 2. Local development override (`pubspec_overrides.yaml`, gitignored)
@@ -69,7 +69,7 @@ AdaptiveMorphNavScaffold(
 
 ### Components
 
-- `MorphNavThemeData` / `MorphUiStyle` / `MorphGlassEffect` / `MorphNavScrollBehavior`: `ThemeExtension` controlling Material vs Cupertino style, glass backend (`blur` / `shader`), optical shader parameters (`shaderRefraction`, `shaderDispersion`, `shaderRimIntensity`), superellipse corners (`useSuperellipse`, default `true`), scroll-linked dock behavior (`none` / `compact` / `hide`), expanded & compact dimensions (`barHeight`, `compactBarHeight`, `actionButtonSize`, `compactActionButtonSize`), spring physics, haptics, and rail breakpoint.
+- `MorphNavThemeData` / `MorphUiStyle` / `MorphGlassEffect` / `MorphNavScrollBehavior`: `ThemeExtension` controlling Material vs Cupertino style, glass backend (`blur` / `shader`), optical shader parameters (`shaderRefraction`, `shaderBevelWidth`, `shaderBlurRadius`, `shaderDispersion`, `shaderRimIntensity`), superellipse corners (`useSuperellipse`, default `true`), scroll-linked dock behavior (`none` / `compact` / `hide`), expanded & compact dimensions (`barHeight`, `compactBarHeight`, `actionButtonSize`, `compactActionButtonSize`), spring physics, haptics, and rail breakpoint.
 - `MorphLiquidGlassShader`: Lazy loader and uniform helper for the lightweight optical refraction shader (`lib/shaders/liquid_glass.frag`). Call `MorphLiquidGlassShader.prewarm()` early when opting into `MorphGlassEffect.shader`; on Skia, Web, or while loading, `MorphGlassSurface` automatically falls back to grouped Gaussian blur.
 - `MorphFloatingNavBar`: Dual-island floating dock with continuous spring-driven drag snapping, `PointerCancelEvent` protection, `HapticFeedback`, `BackdropGroup` shared blur sampling, RTL lighting & drag mirroring, compact icon-only mode (`compact`), and optional action orb.
 - `AdaptiveMorphNavScaffold`: Responsive shell switching between `MorphFloatingNavBar` and `NavigationRail` at `railBreakpoint` (default `600dp`) while preserving body widget state and scroll positions. In narrow mode, handles vertical scroll minimization (`scrollBehavior`, `scrollMinimizeThreshold`) and surfaces layout/inset state via `MorphNavScope` (`isUsingRailOf`, `isMinimizedOf`, `bottomPaddingOf`, `contentPaddingOf`).
