@@ -17,6 +17,7 @@ class MorphNavScope extends InheritedWidget {
     super.key,
     required this.isUsingRail,
     required this.dockBottomInset,
+    this.isMinimized = false,
     required super.child,
   });
 
@@ -29,6 +30,10 @@ class MorphNavScope extends InheritedWidget {
   /// in mobile mode, or only the system inset in rail mode).
   final double dockBottomInset;
 
+  /// Whether the floating dock is currently minimized (compact or hidden) due
+  /// to vertical scroll activity. Always `false` in rail mode.
+  final bool isMinimized;
+
   /// Returns the nearest [MorphNavScope], or `null` if none exists.
   static MorphNavScope? maybeOf(BuildContext context) {
     return context.dependOnInheritedWidgetOfExactType<MorphNavScope>();
@@ -38,6 +43,12 @@ class MorphNavScope extends InheritedWidget {
   /// mode (defaults to `false` if outside a scaffold).
   static bool isUsingRailOf(BuildContext context) {
     return maybeOf(context)?.isUsingRail ?? false;
+  }
+
+  /// Whether the enclosing [AdaptiveMorphNavScaffold] floating dock is
+  /// currently minimized (defaults to `false` if outside a scaffold).
+  static bool isMinimizedOf(BuildContext context) {
+    return maybeOf(context)?.isMinimized ?? false;
   }
 
   /// Recommended bottom padding for scrollable lists inside
@@ -64,7 +75,8 @@ class MorphNavScope extends InheritedWidget {
   @override
   bool updateShouldNotify(covariant MorphNavScope oldWidget) {
     return oldWidget.isUsingRail != isUsingRail ||
-        oldWidget.dockBottomInset != dockBottomInset;
+        oldWidget.dockBottomInset != dockBottomInset ||
+        oldWidget.isMinimized != isMinimized;
   }
 }
 
@@ -92,9 +104,15 @@ class AdaptiveMorphNavScaffold extends StatefulWidget {
     this.style,
     this.enableHaptics,
     this.showBottomScrim = true,
-  }) : assert(
+    this.scrollBehavior,
+    this.scrollMinimizeThreshold = 28.0,
+  })  : assert(
           destinations.length > 0,
           'AdaptiveMorphNavScaffold requires at least one destination.',
+        ),
+        assert(
+          scrollMinimizeThreshold > 0,
+          'scrollMinimizeThreshold must be greater than zero.',
         );
 
   /// Top-level navigation destinations shared by dock and rail modes.
@@ -144,6 +162,15 @@ class AdaptiveMorphNavScaffold extends StatefulWidget {
   /// dock in narrow mode.
   final bool showBottomScrim;
 
+  /// Scroll-linked dock behavior overriding
+  /// [MorphNavThemeData.scrollBehavior].
+  final MorphNavScrollBehavior? scrollBehavior;
+
+  /// Accumulated vertical scroll delta (in logical pixels) required to toggle
+  /// between expanded and minimized states when [scrollBehavior] is
+  /// [MorphNavScrollBehavior.compact] or [MorphNavScrollBehavior.hide].
+  final double scrollMinimizeThreshold;
+
   @override
   State<AdaptiveMorphNavScaffold> createState() =>
       _AdaptiveMorphNavScaffoldState();
@@ -151,9 +178,64 @@ class AdaptiveMorphNavScaffold extends StatefulWidget {
 
 class _AdaptiveMorphNavScaffoldState extends State<AdaptiveMorphNavScaffold> {
   final GlobalKey _bodyKey = GlobalKey(debugLabel: 'AdaptiveMorphNavBody');
+  bool _isMinimized = false;
+  double _scrollAccumulator = 0.0;
 
   int get _clampedIndex =>
       widget.selectedIndex.clamp(0, widget.destinations.length - 1);
+
+  @override
+  void didUpdateWidget(covariant AdaptiveMorphNavScaffold oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selectedIndex != oldWidget.selectedIndex ||
+        widget.scrollBehavior == MorphNavScrollBehavior.none) {
+      _isMinimized = false;
+      _scrollAccumulator = 0.0;
+    }
+  }
+
+  bool _handleScrollNotification(
+    ScrollNotification notification,
+    MorphNavScrollBehavior behavior,
+  ) {
+    if (behavior == MorphNavScrollBehavior.none ||
+        notification.metrics.axis != Axis.vertical) {
+      return false;
+    }
+    if (notification is ScrollUpdateNotification) {
+      final metrics = notification.metrics;
+      if (metrics.pixels <= metrics.minScrollExtent + 4.0) {
+        _scrollAccumulator = 0.0;
+        if (_isMinimized) {
+          setState(() => _isMinimized = false);
+        }
+        return false;
+      }
+      final delta = notification.scrollDelta ?? 0.0;
+      if (delta == 0.0) {
+        return false;
+      }
+      if (metrics.pixels >= metrics.maxScrollExtent && delta > 0) {
+        return false;
+      }
+      if ((delta > 0 && _scrollAccumulator < 0) ||
+          (delta < 0 && _scrollAccumulator > 0)) {
+        _scrollAccumulator = 0.0;
+      }
+      _scrollAccumulator += delta;
+
+      if (_scrollAccumulator >= widget.scrollMinimizeThreshold &&
+          !_isMinimized) {
+        _scrollAccumulator = 0.0;
+        setState(() => _isMinimized = true);
+      } else if (_scrollAccumulator <= -widget.scrollMinimizeThreshold &&
+          _isMinimized) {
+        _scrollAccumulator = 0.0;
+        setState(() => _isMinimized = false);
+      }
+    }
+    return false;
+  }
 
   bool _hapticsEnabled(BuildContext context) {
     return widget.enableHaptics ?? MorphNavThemeData.of(context).enableHaptics;
@@ -173,13 +255,17 @@ class _AdaptiveMorphNavScaffoldState extends State<AdaptiveMorphNavScaffold> {
     widget.onDestinationSelected(index);
   }
 
-  Widget _buildScopedBody({required bool isUsingRail}) {
+  Widget _buildScopedBody({
+    required bool isUsingRail,
+    required bool isMinimized,
+  }) {
     return Builder(
       builder: (bodyContext) {
         final bottomInset = MediaQuery.paddingOf(bodyContext).bottom;
         return MorphNavScope(
           isUsingRail: isUsingRail,
           dockBottomInset: bottomInset,
+          isMinimized: isMinimized,
           child: KeyedSubtree(
             key: _bodyKey,
             child: widget.body,
@@ -300,28 +386,76 @@ class _AdaptiveMorphNavScaffoldState extends State<AdaptiveMorphNavScaffold> {
                     .toList(growable: false),
               ),
               const VerticalDivider(thickness: 1, width: 1),
-              Expanded(child: _buildScopedBody(isUsingRail: true)),
+              Expanded(
+                child: _buildScopedBody(
+                  isUsingRail: true,
+                  isMinimized: false,
+                ),
+              ),
             ],
           ),
         ),
       );
     }
 
+    final effectiveScrollBehavior =
+        widget.scrollBehavior ?? navTheme.scrollBehavior;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final isMinimized =
+        effectiveScrollBehavior != MorphNavScrollBehavior.none && _isMinimized;
+
+    final scopedBody = _buildScopedBody(
+      isUsingRail: false,
+      isMinimized: isMinimized,
+    );
+    final body = effectiveScrollBehavior == MorphNavScrollBehavior.none
+        ? scopedBody
+        : NotificationListener<ScrollNotification>(
+            onNotification: (n) =>
+                _handleScrollNotification(n, effectiveScrollBehavior),
+            child: scopedBody,
+          );
+
+    final navBar = MorphFloatingNavBar(
+      destinations: widget.destinations,
+      selectedIndex: index,
+      onDestinationSelected: widget.onDestinationSelected,
+      onDestinationReselected: widget.onDestinationReselected,
+      action: widget.action,
+      style: widget.style,
+      enableHaptics: widget.enableHaptics,
+      showBottomScrim: widget.showBottomScrim,
+      compact: effectiveScrollBehavior == MorphNavScrollBehavior.compact &&
+          isMinimized,
+    );
+
+    final bottomBar = effectiveScrollBehavior == MorphNavScrollBehavior.hide
+        ? IgnorePointer(
+            ignoring: isMinimized,
+            child: AnimatedSlide(
+              offset: isMinimized ? const Offset(0, 1.25) : Offset.zero,
+              duration: disableAnimations
+                  ? Duration.zero
+                  : const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              child: AnimatedOpacity(
+                opacity: isMinimized ? 0.0 : 1.0,
+                duration: disableAnimations
+                    ? Duration.zero
+                    : const Duration(milliseconds: 180),
+                curve: Curves.easeOut,
+                child: navBar,
+              ),
+            ),
+          )
+        : navBar;
+
     return Scaffold(
       appBar: widget.appBar,
       backgroundColor: widget.backgroundColor,
       extendBody: true,
-      body: _buildScopedBody(isUsingRail: false),
-      bottomNavigationBar: MorphFloatingNavBar(
-        destinations: widget.destinations,
-        selectedIndex: index,
-        onDestinationSelected: widget.onDestinationSelected,
-        onDestinationReselected: widget.onDestinationReselected,
-        action: widget.action,
-        style: widget.style,
-        enableHaptics: widget.enableHaptics,
-        showBottomScrim: widget.showBottomScrim,
-      ),
+      body: body,
+      bottomNavigationBar: bottomBar,
     );
   }
 }
