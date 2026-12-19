@@ -69,7 +69,7 @@ class MorphLiquidGlassShader {
     }
   }
 
-  /// Writes dimensionless optical parameters into float uniform slots `2..8`
+  /// Writes dimensionless optical parameters into float uniform slots `2..9`
   /// (slots `0, 1` are reserved for `u_size`, populated automatically by
   /// Impeller when used with [ui.ImageFilter.shader]).
   static void configureShader(
@@ -81,6 +81,7 @@ class MorphLiquidGlassShader {
     required bool isRtl,
     required bool isDark,
     required bool useSuperellipse,
+    double blurRadius = 0.014,
   }) {
     shader
       ..setFloat(2, cornerRatio.clamp(0.0, 0.5))
@@ -89,26 +90,30 @@ class MorphLiquidGlassShader {
       ..setFloat(5, rimIntensity.clamp(0.0, 1.0))
       ..setFloat(6, isRtl ? 1.0 : -1.0)
       ..setFloat(7, isDark ? 1.0 : 0.0)
-      ..setFloat(8, useSuperellipse ? 4.0 : 2.0);
+      ..setFloat(8, useSuperellipse ? 4.0 : 2.0)
+      ..setFloat(9, blurRadius.clamp(0.0, 0.04));
   }
 
-  /// Composes an inner Gaussian backdrop blur with the outer refraction shader
-  /// pass so edges refract already-frosted background content.
+  /// Creates the single-pass liquid glass [ui.ImageFilter] without wrapping it
+  /// in an outer blur composition so `u_size` matches the exact widget bounds.
+  static ui.ImageFilter buildFilter({
+    required ui.FragmentShader shader,
+  }) {
+    return ui.ImageFilter.shader(
+      shader,
+      filterQuality: FilterQuality.medium,
+    );
+  }
+
+  /// Backwards-compatible alias delegating to [buildFilter].
+  ///
+  /// The internal soft frost now runs inside `liquid_glass.frag` to avoid
+  /// Impeller coverage expansion hiding the refractive bevel outside the clip.
   static ui.ImageFilter buildComposedFilter({
     required ui.FragmentShader shader,
     required double blurSigma,
   }) {
-    return ui.ImageFilter.compose(
-      outer: ui.ImageFilter.shader(
-        shader,
-        filterQuality: FilterQuality.medium,
-      ),
-      inner: ui.ImageFilter.blur(
-        sigmaX: blurSigma,
-        sigmaY: blurSigma,
-        tileMode: TileMode.clamp,
-      ),
-    );
+    return buildFilter(shader: shader);
   }
 
   /// Resets cached shader state for deterministic unit/widget tests.

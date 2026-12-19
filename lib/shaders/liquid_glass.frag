@@ -8,7 +8,7 @@
 uniform vec2 u_size;
 uniform sampler2D u_texture;
 
-// Dimensionless optical parameters (float slots 2..8).
+// Dimensionless optical parameters (float slots 2..9).
 uniform float u_corner_ratio;
 uniform float u_refraction;
 uniform float u_dispersion;
@@ -16,6 +16,7 @@ uniform float u_rim_intensity;
 uniform float u_light_dir_x;
 uniform float u_is_dark;
 uniform float u_superellipse_n;
+uniform float u_blur_radius;
 
 out vec4 frag_color;
 
@@ -32,6 +33,20 @@ vec2 toTextureUv(vec2 uv) {
   clamped.y = 1.0 - clamped.y;
 #endif
   return clamped;
+}
+
+vec4 sampleSoft(vec2 uv, vec2 blurUv) {
+  vec4 acc = texture(u_texture, toTextureUv(uv)) * 0.24;
+  acc += texture(u_texture, toTextureUv(uv + vec2(blurUv.x, 0.0))) * 0.11;
+  acc += texture(u_texture, toTextureUv(uv - vec2(blurUv.x, 0.0))) * 0.11;
+  acc += texture(u_texture, toTextureUv(uv + vec2(0.0, blurUv.y))) * 0.11;
+  acc += texture(u_texture, toTextureUv(uv - vec2(0.0, blurUv.y))) * 0.11;
+  vec2 diag = blurUv * 0.7071;
+  acc += texture(u_texture, toTextureUv(uv + diag)) * 0.08;
+  acc += texture(u_texture, toTextureUv(uv - diag)) * 0.08;
+  acc += texture(u_texture, toTextureUv(uv + vec2(diag.x, -diag.y))) * 0.08;
+  acc += texture(u_texture, toTextureUv(uv + vec2(-diag.x, diag.y))) * 0.08;
+  return acc;
 }
 
 void main() {
@@ -55,12 +70,17 @@ void main() {
   vec2 grad = vec2(gx, gy);
   vec2 normal = grad / max(length(grad), 1e-5);
 
-  // Smooth bevel band along the interior perimeter of the glass capsule/orb.
-  float edgeFactor = 1.0 - smoothstep(0.0, 0.24, max(-sd, 0.0));
-  vec2 offset = -normal * (edgeFactor * edgeFactor) * u_refraction / aspect;
+  // Smooth bevel band covering the outer ~34% of the pill/orb half-height.
+  float edgeFactor = 1.0 - smoothstep(0.0, 0.34, max(-sd, 0.0));
+  float bend = pow(edgeFactor, 1.75);
+  vec2 offset = -normal * bend * u_refraction / aspect;
 
-  // Subtle chromatic dispersion across R/G/B along the refraction vector.
-  vec4 sampleG = texture(u_texture, toTextureUv(layoutUv + offset));
+  // Single-pass lightweight frost (no ImageFilter.compose blur expansion!).
+  vec2 blurUv = max(u_blur_radius, 0.0) / aspect;
+  vec2 refractedUv = layoutUv + offset;
+  vec4 baseSample = sampleSoft(refractedUv, blurUv);
+
+  // Crisp RGB chromatic dispersion concentrated on the refracting bevel.
   float sampleR = texture(
     u_texture,
     toTextureUv(layoutUv + offset * (1.0 + u_dispersion))
@@ -69,17 +89,21 @@ void main() {
     u_texture,
     toTextureUv(layoutUv + offset * (1.0 - u_dispersion))
   ).b;
-  vec3 color = vec3(sampleR, sampleG.g, sampleB);
+  vec3 dispersed = vec3(sampleR, baseSample.g, sampleB);
+  vec3 color = mix(baseSample.rgb, dispersed, clamp(edgeFactor * 1.15, 0.0, 1.0));
 
-  // Directional Fresnel specular rim highlight (mirrors cleanly under RTL).
+  // Glossy dual-edge Fresnel specular rim highlight (mirrors cleanly under RTL).
   vec2 lightDir = normalize(vec2(u_light_dir_x, -1.0));
   float keySpec = max(dot(normal, lightDir), 0.0);
-  float counterSpec = max(dot(normal, -lightDir), 0.0) * 0.35;
-  float rim = pow(edgeFactor, 2.2) *
-      (0.35 + 0.65 * (keySpec + counterSpec)) *
+  float counterSpec = max(dot(normal, -lightDir), 0.0) * 0.45;
+  float rimShape = pow(edgeFactor, 2.8);
+  float rim = rimShape *
+      (0.28 + 0.72 * (keySpec + counterSpec)) *
       u_rim_intensity *
-      mix(1.0, 0.75, u_is_dark);
+      mix(1.0, 0.80, u_is_dark);
 
-  color = clamp(color + vec3(rim), 0.0, 1.0);
-  frag_color = vec4(color, sampleG.a);
+  // Subtle inner edge contrast to sharpen the refractive lip.
+  float lipDarken = pow(edgeFactor, 4.0) * mix(0.06, 0.12, u_is_dark) * (1.0 - keySpec);
+  color = clamp(color + vec3(rim) - vec3(lipDarken), 0.0, 1.0);
+  frag_color = vec4(color, baseSample.a);
 }

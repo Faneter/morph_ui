@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'morph_glass_surface.dart';
+import 'morph_liquid_glass_shader.dart';
 import 'morph_nav_models.dart';
 import 'morph_nav_theme.dart';
 
@@ -98,6 +99,7 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
   int? _lastPreviewIndex;
   int? _pressedTab;
   bool _actionPressed = false;
+  bool _listeningToShader = false;
   double _lastInnerWidth = 0.0;
 
   int get _maxIndex => widget.destinations.length - 1;
@@ -133,8 +135,33 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     }
   }
 
+  void _syncShaderListener(bool wantsShader) {
+    if (wantsShader && MorphLiquidGlassShader.isSupported) {
+      if (!_listeningToShader) {
+        MorphLiquidGlassShader.listenable.addListener(_onShaderReady);
+        _listeningToShader = true;
+      }
+      if (!MorphLiquidGlassShader.isLoaded &&
+          !MorphLiquidGlassShader.hasFailed) {
+        MorphLiquidGlassShader.prewarm();
+      }
+    } else if (_listeningToShader) {
+      MorphLiquidGlassShader.listenable.removeListener(_onShaderReady);
+      _listeningToShader = false;
+    }
+  }
+
+  void _onShaderReady() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
   @override
   void dispose() {
+    if (_listeningToShader) {
+      MorphLiquidGlassShader.listenable.removeListener(_onShaderReady);
+      _listeningToShader = false;
+    }
     _indicatorController.dispose();
     super.dispose();
   }
@@ -273,6 +300,12 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final isCupertino = isMorphCupertino(context, override: widget.style);
+    final wantsLiquidShader = isCupertino &&
+        navTheme.glassEffect == MorphGlassEffect.shader;
+    _syncShaderListener(wantsLiquidShader);
+    final usingLiquidShader = wantsLiquidShader &&
+        MorphLiquidGlassShader.isSupported &&
+        MorphLiquidGlassShader.isLoaded;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     final bg = theme.scaffoldBackgroundColor;
@@ -310,6 +343,7 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
                   isRtl: isRtl,
                   barHeight: currentBarHeight,
                   expandFactor: expandFactor,
+                  usingLiquidShader: usingLiquidShader,
                 ),
               ),
             ),
@@ -324,6 +358,7 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
                 isCupertino: isCupertino,
                 disableAnimations: disableAnimations,
                 size: currentActionSize,
+                usingLiquidShader: usingLiquidShader,
               ),
             ],
           ],
@@ -349,8 +384,16 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
                       end: Alignment.bottomCenter,
                       colors: <Color>[
                         bg.withValues(alpha: 0.0),
-                        bg.withValues(alpha: isCupertino ? 0.54 : 0.70),
-                        bg.withValues(alpha: isCupertino ? 0.84 : 0.90),
+                        bg.withValues(
+                          alpha: isCupertino
+                              ? (usingLiquidShader ? 0.10 : 0.54)
+                              : 0.70,
+                        ),
+                        bg.withValues(
+                          alpha: isCupertino
+                              ? (usingLiquidShader ? 0.26 : 0.84)
+                              : 0.90,
+                        ),
                       ],
                       stops: const <double>[0.0, 0.55, 1.0],
                     ),
@@ -385,6 +428,7 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     required bool isRtl,
     required double barHeight,
     required double expandFactor,
+    required bool usingLiquidShader,
   }) {
     final pillRadius = BorderRadius.circular(barHeight / 2);
     final indicatorRadius = BorderRadius.circular((barHeight - 8) / 2);
@@ -394,15 +438,25 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
       final gradient = LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: isDark
-            ? <Color>[
-                Colors.white.withValues(alpha: 0.22),
-                Colors.white.withValues(alpha: 0.12),
-              ]
-            : <Color>[
-                Colors.white.withValues(alpha: 0.92),
-                Colors.white.withValues(alpha: 0.72),
-              ],
+        colors: usingLiquidShader
+            ? (isDark
+                ? <Color>[
+                    Colors.white.withValues(alpha: 0.26),
+                    Colors.white.withValues(alpha: 0.14),
+                  ]
+                : <Color>[
+                    Colors.white.withValues(alpha: 0.54),
+                    Colors.white.withValues(alpha: 0.32),
+                  ])
+            : (isDark
+                ? <Color>[
+                    Colors.white.withValues(alpha: 0.22),
+                    Colors.white.withValues(alpha: 0.12),
+                  ]
+                : <Color>[
+                    Colors.white.withValues(alpha: 0.92),
+                    Colors.white.withValues(alpha: 0.72),
+                  ]),
       );
       final side = BorderSide(
         color: Colors.white.withValues(alpha: isDark ? 0.24 : 0.94),
@@ -659,6 +713,7 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     required bool isCupertino,
     required bool disableAnimations,
     required double size,
+    required bool usingLiquidShader,
   }) {
     final interactive = action.isInteractive;
     final isPrimary = action.prominence == MorphNavActionProminence.primary;
@@ -674,10 +729,15 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
 
     if (isPrimary) {
       iconColor = isCupertino ? cs.onPrimary : cs.onPrimaryContainer;
-      cupertinoGradient = <Color>[
-        cs.primary.withValues(alpha: action.enabled ? 0.95 : 0.45),
-        cs.primary.withValues(alpha: action.enabled ? 0.80 : 0.35),
-      ];
+      cupertinoGradient = usingLiquidShader
+          ? <Color>[
+              cs.primary.withValues(alpha: action.enabled ? 0.88 : 0.42),
+              cs.primary.withValues(alpha: action.enabled ? 0.72 : 0.30),
+            ]
+          : <Color>[
+              cs.primary.withValues(alpha: action.enabled ? 0.95 : 0.45),
+              cs.primary.withValues(alpha: action.enabled ? 0.80 : 0.35),
+            ];
       cupertinoBorder = Colors.white.withValues(alpha: isDark ? 0.28 : 0.48);
       cupertinoShadows = <BoxShadow>[
         BoxShadow(
@@ -699,15 +759,25 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
       iconColor = isCupertino
           ? (isDark ? Colors.white : cs.primary)
           : cs.onSecondaryContainer;
-      cupertinoGradient = isDark
-          ? <Color>[
-              cs.primary.withValues(alpha: action.enabled ? 0.72 : 0.36),
-              cs.primary.withValues(alpha: action.enabled ? 0.48 : 0.24),
-            ]
-          : <Color>[
-              Colors.white.withValues(alpha: 0.80),
-              Colors.white.withValues(alpha: 0.58),
-            ];
+      cupertinoGradient = usingLiquidShader
+          ? (isDark
+              ? <Color>[
+                  cs.primary.withValues(alpha: action.enabled ? 0.42 : 0.22),
+                  cs.primary.withValues(alpha: action.enabled ? 0.24 : 0.14),
+                ]
+              : <Color>[
+                  Colors.white.withValues(alpha: 0.26),
+                  Colors.white.withValues(alpha: 0.12),
+                ])
+          : (isDark
+              ? <Color>[
+                  cs.primary.withValues(alpha: action.enabled ? 0.72 : 0.36),
+                  cs.primary.withValues(alpha: action.enabled ? 0.48 : 0.24),
+                ]
+              : <Color>[
+                  Colors.white.withValues(alpha: 0.80),
+                  Colors.white.withValues(alpha: 0.58),
+                ]);
       cupertinoBorder = Colors.white.withValues(alpha: isDark ? 0.26 : 0.90);
       cupertinoShadows = <BoxShadow>[
         BoxShadow(

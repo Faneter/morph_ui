@@ -196,18 +196,38 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
       );
     }
 
+    final effectiveEffect = widget.glassEffect ?? navTheme.glassEffect;
+    final effectiveUseSuperellipse =
+        !widget.isCircle && (widget.useSuperellipse ?? navTheme.useSuperellipse);
+    final wantsShader = effectiveEffect == MorphGlassEffect.shader;
+    _syncShaderLifecycle(wantsShader: wantsShader);
+
+    final bool canUseShader = wantsShader &&
+        MorphLiquidGlassShader.isSupported &&
+        MorphLiquidGlassShader.isLoaded;
+
     final effectiveSigma = widget.blurSigma ?? navTheme.blurSigma;
     final effectiveRadius = widget.borderRadius ?? BorderRadius.circular(999);
     final gradientColors = widget.cupertinoGradientColors ??
-        (isDark
-            ? <Color>[
-                const Color(0xFF2C2C2E).withValues(alpha: 0.70),
-                const Color(0xFF1C1C1E).withValues(alpha: 0.56),
-              ]
-            : <Color>[
-                Colors.white.withValues(alpha: 0.76),
-                Colors.white.withValues(alpha: 0.56),
-              ]);
+        (canUseShader
+            ? (isDark
+                ? <Color>[
+                    const Color(0xFF2C2C2E).withValues(alpha: 0.30),
+                    const Color(0xFF1C1C1E).withValues(alpha: 0.16),
+                  ]
+                : <Color>[
+                    Colors.white.withValues(alpha: 0.24),
+                    Colors.white.withValues(alpha: 0.10),
+                  ])
+            : (isDark
+                ? <Color>[
+                    const Color(0xFF2C2C2E).withValues(alpha: 0.70),
+                    const Color(0xFF1C1C1E).withValues(alpha: 0.56),
+                  ]
+                : <Color>[
+                    Colors.white.withValues(alpha: 0.76),
+                    Colors.white.withValues(alpha: 0.56),
+                  ]));
     final borderColor = widget.cupertinoBorderColor ??
         Colors.white.withValues(alpha: isDark ? 0.18 : 0.84);
     final shadows = widget.cupertinoShadows ??
@@ -218,12 +238,6 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
             offset: Offset(0, widget.isCircle ? 6 : 8),
           ),
         ];
-
-    final effectiveEffect = widget.glassEffect ?? navTheme.glassEffect;
-    final effectiveUseSuperellipse =
-        !widget.isCircle && (widget.useSuperellipse ?? navTheme.useSuperellipse);
-    final wantsShader = effectiveEffect == MorphGlassEffect.shader;
-    _syncShaderLifecycle(wantsShader: wantsShader);
 
     final gradient = LinearGradient(
       begin: AlignmentDirectional.topStart,
@@ -258,10 +272,6 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
             child: widget.child,
           );
 
-    final bool canUseShader = wantsShader &&
-        MorphLiquidGlassShader.isSupported &&
-        MorphLiquidGlassShader.isLoaded;
-
     final Widget filtered;
     if (canUseShader) {
       final isRtl = Directionality.of(context) == TextDirection.rtl;
@@ -269,6 +279,7 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
       final dispersion = widget.shaderDispersion ?? navTheme.shaderDispersion;
       final rimIntensity =
           widget.shaderRimIntensity ?? navTheme.shaderRimIntensity;
+      final blurRadius = (effectiveSigma / 19.0 * 0.014).clamp(0.0, 0.03);
       final shader = _shader ??= MorphLiquidGlassShader.program!.fragmentShader();
 
       filtered = LayoutBuilder(
@@ -294,15 +305,13 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
             isRtl: isRtl,
             isDark: isDark,
             useSuperellipse: effectiveUseSuperellipse,
+            blurRadius: blurRadius,
           );
-          final composed = MorphLiquidGlassShader.buildComposedFilter(
-            shader: shader,
-            blurSigma: effectiveSigma,
-          );
+          final filter = MorphLiquidGlassShader.buildFilter(shader: shader);
           // Standalone BackdropFilter (not grouped) so pill and circular orb
           // each receive their own exact texture size and SDF aspect ratio.
           return BackdropFilter(
-            filter: composed,
+            filter: filter,
             child: decorated,
           );
         },

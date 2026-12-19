@@ -61,9 +61,9 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
     this.bottomMargin = 10.0,
     this.islandGap = 10.0,
     this.blurSigma = 19.0,
-    this.shaderRefraction = 0.16,
-    this.shaderDispersion = 0.018,
-    this.shaderRimIntensity = 0.34,
+    this.shaderRefraction = 0.24,
+    this.shaderDispersion = 0.045,
+    this.shaderRimIntensity = 0.45,
     this.indicatorSpring = const SpringDescription(
       mass: 1.0,
       stiffness: 420.0,
