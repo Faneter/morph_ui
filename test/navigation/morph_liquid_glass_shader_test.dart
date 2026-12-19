@@ -25,7 +25,7 @@ void main() {
     MorphLiquidGlassShader.debugReset();
   });
 
-  test('liquid_glass.frag compiles, loads, and accepts uniform slots 2..8',
+  test('liquid_glass.frag compiles, loads, and accepts uniform slots 2..9',
       () async {
     final program = await MorphLiquidGlassShader.prewarm();
     expect(program, isNotNull);
@@ -43,12 +43,13 @@ void main() {
       () => MorphLiquidGlassShader.configureShader(
         shader,
         cornerRatio: 0.5,
-        refraction: 0.16,
-        dispersion: 0.018,
-        rimIntensity: 0.34,
+        refraction: 0.24,
+        dispersion: 0.045,
+        rimIntensity: 0.45,
         isRtl: false,
         isDark: true,
         useSuperellipse: true,
+        blurRadius: 0.014,
       ),
       returnsNormally,
     );
