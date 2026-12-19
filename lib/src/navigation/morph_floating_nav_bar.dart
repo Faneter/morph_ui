@@ -400,57 +400,61 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
           final previewIndex =
               _isDragging ? (_lastPreviewIndex ?? _clampedSelectedIndex) : _clampedSelectedIndex;
 
-          return GestureDetector(
+          return Listener(
             behavior: HitTestBehavior.translucent,
-            onHorizontalDragStart: (d) =>
-                _handleDragStart(d, innerWidth, isRtl),
-            onHorizontalDragUpdate: (d) =>
-                _handleDragUpdate(d, innerWidth, isRtl),
-            onHorizontalDragEnd: (d) =>
-                _handleDragEnd(d, _lastInnerWidth, isRtl),
-            onHorizontalDragCancel: _handleDragCancel,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: <Widget>[
-                AnimatedBuilder(
-                  animation: _indicatorController,
-                  child: AnimatedScale(
-                    scale: _isDragging && !disableAnimations ? 1.04 : 1.0,
-                    duration: disableAnimations
-                        ? Duration.zero
-                        : const Duration(milliseconds: 140),
-                    curve: Curves.easeOutCubic,
-                    child: DecoratedBox(decoration: pillDecoration),
+            onPointerCancel: (_) => _handleDragCancel(),
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragStart: (d) =>
+                  _handleDragStart(d, innerWidth, isRtl),
+              onHorizontalDragUpdate: (d) =>
+                  _handleDragUpdate(d, innerWidth, isRtl),
+              onHorizontalDragEnd: (d) =>
+                  _handleDragEnd(d, _lastInnerWidth, isRtl),
+              onHorizontalDragCancel: _handleDragCancel,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: <Widget>[
+                  AnimatedBuilder(
+                    animation: _indicatorController,
+                    child: AnimatedScale(
+                      scale: _isDragging && !disableAnimations ? 1.04 : 1.0,
+                      duration: disableAnimations
+                          ? Duration.zero
+                          : const Duration(milliseconds: 140),
+                      curve: Curves.easeOutCubic,
+                      child: DecoratedBox(decoration: pillDecoration),
+                    ),
+                    builder: (context, child) {
+                      final frac = _indicatorController.value.clamp(0.0, maxIdx);
+                      return PositionedDirectional(
+                        start: frac * itemWidth,
+                        top: 0,
+                        bottom: 0,
+                        width: itemWidth,
+                        child: child!,
+                      );
+                    },
                   ),
-                  builder: (context, child) {
-                    final frac = _indicatorController.value.clamp(0.0, maxIdx);
-                    return PositionedDirectional(
-                      start: frac * itemWidth,
-                      top: 0,
-                      bottom: 0,
-                      width: itemWidth,
-                      child: child!,
-                    );
-                  },
-                ),
-                Row(
-                  children: <Widget>[
-                    for (int i = 0; i < count; i++)
-                      Expanded(
-                        child: _buildTabItem(
-                          context,
-                          index: i,
-                          destination: widget.destinations[i],
-                          selected: i == previewIndex,
-                          cs: cs,
-                          isDark: isDark,
-                          isCupertino: isCupertino,
-                          disableAnimations: disableAnimations,
+                  Row(
+                    children: <Widget>[
+                      for (int i = 0; i < count; i++)
+                        Expanded(
+                          child: _buildTabItem(
+                            context,
+                            index: i,
+                            destination: widget.destinations[i],
+                            selected: i == previewIndex,
+                            cs: cs,
+                            isDark: isDark,
+                            isCupertino: isCupertino,
+                            disableAnimations: disableAnimations,
+                          ),
                         ),
-                      ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           );
         },
