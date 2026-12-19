@@ -13,7 +13,7 @@ enum MorphUiStyle {
   cupertino,
 }
 
-/// Rendering backend used by [MorphGlassSurface] in [MorphUiStyle.cupertino].
+/// Glass rendering effect used when [style] is [MorphUiStyle.cupertino].
 ///
 /// Designed as an extensible enum so a fragment shader backend can be added
 /// later without breaking consumer code.
@@ -23,6 +23,21 @@ enum MorphGlassEffect {
   blur,
 }
 
+/// How [AdaptiveMorphNavScaffold] reacts to vertical scrolling inside the body
+/// when displaying the bottom [MorphFloatingNavBar].
+enum MorphNavScrollBehavior {
+  /// Keep the floating navigation dock permanently expanded.
+  none,
+
+  /// Shrink the floating dock into a compact icon-only pill while scrolling
+  /// down and expand it back when scrolling up or returning to the top.
+  compact,
+
+  /// Slide and fade the floating dock out while scrolling down and bring it
+  /// back when scrolling up, returning to the top, or changing tabs.
+  hide,
+}
+
 /// Theme extension configuring the appearance, geometry, physics, and
 /// responsive behavior of the `morph_ui` navigation suite.
 @immutable
@@ -30,8 +45,12 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
   const MorphNavThemeData({
     this.style = MorphUiStyle.material,
     this.glassEffect = MorphGlassEffect.blur,
+    this.useSuperellipse = true,
+    this.scrollBehavior = MorphNavScrollBehavior.none,
     this.barHeight = 60.0,
+    this.compactBarHeight = 48.0,
     this.actionButtonSize = 56.0,
+    this.compactActionButtonSize = 48.0,
     this.horizontalMargin = 12.0,
     this.topPadding = 8.0,
     this.bottomMargin = 10.0,
@@ -52,11 +71,27 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
   /// Glass rendering effect used when [style] is [MorphUiStyle.cupertino].
   final MorphGlassEffect glassEffect;
 
+  /// Whether Cupertino pill/rounded surfaces use continuous superellipse
+  /// corners ([ClipRSuperellipse] and [RoundedSuperellipseBorder]).
+  final bool useSuperellipse;
+
+  /// Default scroll-linked behavior for [AdaptiveMorphNavScaffold] in narrow
+  /// floating-dock mode.
+  final MorphNavScrollBehavior scrollBehavior;
+
   /// Height of the floating pill navigation bar (excluding margins).
   final double barHeight;
 
+  /// Height of the floating pill navigation bar when minimized via
+  /// [MorphFloatingNavBar.compact].
+  final double compactBarHeight;
+
   /// Diameter of the optional circular action orb beside the pill bar.
   final double actionButtonSize;
+
+  /// Diameter of the circular action orb when minimized via
+  /// [MorphFloatingNavBar.compact].
+  final double compactActionButtonSize;
 
   /// Left/right outer margin around the floating dock row.
   final double horizontalMargin;
@@ -103,8 +138,12 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
   MorphNavThemeData copyWith({
     MorphUiStyle? style,
     MorphGlassEffect? glassEffect,
+    bool? useSuperellipse,
+    MorphNavScrollBehavior? scrollBehavior,
     double? barHeight,
+    double? compactBarHeight,
     double? actionButtonSize,
+    double? compactActionButtonSize,
     double? horizontalMargin,
     double? topPadding,
     double? bottomMargin,
@@ -117,8 +156,13 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
     return MorphNavThemeData(
       style: style ?? this.style,
       glassEffect: glassEffect ?? this.glassEffect,
+      useSuperellipse: useSuperellipse ?? this.useSuperellipse,
+      scrollBehavior: scrollBehavior ?? this.scrollBehavior,
       barHeight: barHeight ?? this.barHeight,
+      compactBarHeight: compactBarHeight ?? this.compactBarHeight,
       actionButtonSize: actionButtonSize ?? this.actionButtonSize,
+      compactActionButtonSize:
+          compactActionButtonSize ?? this.compactActionButtonSize,
       horizontalMargin: horizontalMargin ?? this.horizontalMargin,
       topPadding: topPadding ?? this.topPadding,
       bottomMargin: bottomMargin ?? this.bottomMargin,
@@ -139,10 +183,21 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
     return MorphNavThemeData(
       style: t < 0.5 ? style : other.style,
       glassEffect: t < 0.5 ? glassEffect : other.glassEffect,
+      useSuperellipse: t < 0.5 ? useSuperellipse : other.useSuperellipse,
+      scrollBehavior: t < 0.5 ? scrollBehavior : other.scrollBehavior,
       barHeight: lerpDouble(barHeight, other.barHeight, t) ?? barHeight,
+      compactBarHeight:
+          lerpDouble(compactBarHeight, other.compactBarHeight, t) ??
+              compactBarHeight,
       actionButtonSize:
           lerpDouble(actionButtonSize, other.actionButtonSize, t) ??
               actionButtonSize,
+      compactActionButtonSize: lerpDouble(
+            compactActionButtonSize,
+            other.compactActionButtonSize,
+            t,
+          ) ??
+          compactActionButtonSize,
       horizontalMargin:
           lerpDouble(horizontalMargin, other.horizontalMargin, t) ??
               horizontalMargin,
@@ -179,8 +234,12 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
     return other is MorphNavThemeData &&
         other.style == style &&
         other.glassEffect == glassEffect &&
+        other.useSuperellipse == useSuperellipse &&
+        other.scrollBehavior == scrollBehavior &&
         other.barHeight == barHeight &&
+        other.compactBarHeight == compactBarHeight &&
         other.actionButtonSize == actionButtonSize &&
+        other.compactActionButtonSize == compactActionButtonSize &&
         other.horizontalMargin == horizontalMargin &&
         other.topPadding == topPadding &&
         other.bottomMargin == bottomMargin &&
@@ -197,8 +256,12 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
   int get hashCode => Object.hash(
         style,
         glassEffect,
+        useSuperellipse,
+        scrollBehavior,
         barHeight,
+        compactBarHeight,
         actionButtonSize,
+        compactActionButtonSize,
         horizontalMargin,
         topPadding,
         bottomMargin,

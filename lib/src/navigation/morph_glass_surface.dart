@@ -29,6 +29,7 @@ class MorphGlassSurface extends StatelessWidget {
     this.cupertinoBorderWidth = 0.85,
     this.cupertinoShadows,
     this.borderRadius,
+    this.useSuperellipse,
   });
 
   /// Content rendered inside the surface.
@@ -73,6 +74,11 @@ class MorphGlassSurface extends StatelessWidget {
 
   /// Optional corner radius override for pill/rounded shapes.
   final BorderRadius? borderRadius;
+
+  /// Whether Cupertino pill/rounded surfaces use continuous superellipse
+  /// corners ([ClipRSuperellipse] and [RoundedSuperellipseBorder]).
+  /// Defaults to [MorphNavThemeData.useSuperellipse].
+  final bool? useSuperellipse;
 
   @override
   Widget build(BuildContext context) {
@@ -131,22 +137,40 @@ class MorphGlassSurface extends StatelessWidget {
         ];
 
     final effectiveEffect = glassEffect ?? navTheme.glassEffect;
-    final decorated = DecoratedBox(
-      decoration: BoxDecoration(
-        shape: isCircle ? BoxShape.circle : BoxShape.rectangle,
-        borderRadius: isCircle ? null : effectiveRadius,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: gradientColors,
-        ),
-        border: Border.all(
-          color: borderColor,
-          width: cupertinoBorderWidth,
-        ),
-      ),
-      child: child,
+    final effectiveUseSuperellipse =
+        !isCircle && (useSuperellipse ?? navTheme.useSuperellipse);
+    final gradient = LinearGradient(
+      begin: AlignmentDirectional.topStart,
+      end: AlignmentDirectional.bottomEnd,
+      colors: gradientColors,
     );
+
+    final Widget decorated = effectiveUseSuperellipse
+        ? DecoratedBox(
+            decoration: ShapeDecoration(
+              shape: RoundedSuperellipseBorder(
+                borderRadius: effectiveRadius,
+                side: BorderSide(
+                  color: borderColor,
+                  width: cupertinoBorderWidth,
+                ),
+              ),
+              gradient: gradient,
+            ),
+            child: child,
+          )
+        : DecoratedBox(
+            decoration: BoxDecoration(
+              shape: isCircle ? BoxShape.circle : BoxShape.rectangle,
+              borderRadius: isCircle ? null : effectiveRadius,
+              gradient: gradient,
+              border: Border.all(
+                color: borderColor,
+                width: cupertinoBorderWidth,
+              ),
+            ),
+            child: child,
+          );
 
     final Widget filtered;
     switch (effectiveEffect) {
@@ -163,14 +187,23 @@ class MorphGlassSurface extends StatelessWidget {
 
     final Widget clipped = isCircle
         ? ClipOval(child: filtered)
-        : ClipRRect(borderRadius: effectiveRadius, child: filtered);
+        : (effectiveUseSuperellipse
+            ? ClipRSuperellipse(borderRadius: effectiveRadius, child: filtered)
+            : ClipRRect(borderRadius: effectiveRadius, child: filtered));
 
     return DecoratedBox(
-      decoration: BoxDecoration(
-        shape: isCircle ? BoxShape.circle : BoxShape.rectangle,
-        borderRadius: isCircle ? null : effectiveRadius,
-        boxShadow: shadows,
-      ),
+      decoration: effectiveUseSuperellipse
+          ? ShapeDecoration(
+              shape: RoundedSuperellipseBorder(
+                borderRadius: effectiveRadius,
+              ),
+              shadows: shadows,
+            )
+          : BoxDecoration(
+              shape: isCircle ? BoxShape.circle : BoxShape.rectangle,
+              borderRadius: isCircle ? null : effectiveRadius,
+              boxShadow: shadows,
+            ),
       child: clipped,
     );
   }
