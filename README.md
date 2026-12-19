@@ -69,7 +69,7 @@ AdaptiveMorphNavScaffold(
 
 ### Components
 
-- `MorphNavThemeData` / `MorphUiStyle` / `MorphGlassEffect`: `ThemeExtension` controlling Material vs Cupertino style, dimensions, spring physics, haptics, and rail breakpoint.
-- `MorphFloatingNavBar`: Dual-island floating dock with continuous spring-driven drag snapping, `HapticFeedback`, `BackdropGroup` shared blur sampling, RTL support, and optional action orb.
-- `AdaptiveMorphNavScaffold`: Responsive shell switching between `MorphFloatingNavBar` and `NavigationRail` at `railBreakpoint` (default `600dp`) while preserving body widget state and scroll positions, and surfacing bottom insets via `MorphNavScope`.
+- `MorphNavThemeData` / `MorphUiStyle` / `MorphGlassEffect` / `MorphNavScrollBehavior`: `ThemeExtension` controlling Material vs Cupertino style, superellipse corners (`useSuperellipse`, default `true`), scroll-linked dock behavior (`none` / `compact` / `hide`), expanded & compact dimensions (`barHeight`, `compactBarHeight`, `actionButtonSize`, `compactActionButtonSize`), spring physics, haptics, and rail breakpoint.
+- `MorphFloatingNavBar`: Dual-island floating dock with continuous spring-driven drag snapping, `PointerCancelEvent` protection, `HapticFeedback`, `BackdropGroup` shared blur sampling, RTL lighting & drag mirroring, compact icon-only mode (`compact`), and optional action orb.
+- `AdaptiveMorphNavScaffold`: Responsive shell switching between `MorphFloatingNavBar` and `NavigationRail` at `railBreakpoint` (default `600dp`) while preserving body widget state and scroll positions. In narrow mode, handles vertical scroll minimization (`scrollBehavior`, `scrollMinimizeThreshold`) and surfaces layout/inset state via `MorphNavScope` (`isUsingRailOf`, `isMinimizedOf`, `bottomPaddingOf`, `contentPaddingOf`).
 - `MorphLazyIndexedStack`: Instantiates tabs lazily on first visit and optionally gates hidden tab rebuilds driven by a `Listenable`.

@@ -24,6 +24,9 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
   ];
 
   MorphUiStyle _style = MorphUiStyle.cupertino;
+  MorphNavScrollBehavior _scrollBehavior = MorphNavScrollBehavior.compact;
+  bool _useSuperellipse = true;
+  bool _rtlPreview = false;
   ThemeMode _themeMode = ThemeMode.light;
   int _seedIndex = 0;
   int _selectedIndex = 0;
@@ -87,7 +90,11 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
       colorScheme: effectiveScheme,
       scaffoldBackgroundColor: effectiveScheme.surface,
       extensions: <ThemeExtension<dynamic>>[
-        MorphNavThemeData(style: _style),
+        MorphNavThemeData(
+          style: _style,
+          useSuperellipse: _useSuperellipse,
+          scrollBehavior: _scrollBehavior,
+        ),
       ],
     );
   }
@@ -162,53 +169,65 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
       themeMode: _themeMode,
       theme: _buildTheme(Brightness.light),
       darkTheme: _buildTheme(Brightness.dark),
-      home: AdaptiveMorphNavScaffold(
-        destinations: destinations,
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (i) => setState(() => _selectedIndex = i),
-        onDestinationReselected: _scrollToTop,
-        action: action,
-        appBar: AppBar(
-          title: const Text('morph_ui Navigation'),
-          actions: <Widget>[
-            IconButton(
-              tooltip: 'Toggle Light / Dark',
-              icon: Icon(
-                _themeMode == ThemeMode.dark
-                    ? Icons.light_mode_outlined
-                    : Icons.dark_mode_outlined,
+      home: Directionality(
+        textDirection: _rtlPreview ? TextDirection.rtl : TextDirection.ltr,
+        child: AdaptiveMorphNavScaffold(
+          destinations: destinations,
+          selectedIndex: _selectedIndex,
+          onDestinationSelected: (i) => setState(() => _selectedIndex = i),
+          onDestinationReselected: _scrollToTop,
+          action: action,
+          appBar: AppBar(
+            title: const Text('morph_ui Navigation'),
+            actions: <Widget>[
+              IconButton(
+                tooltip: 'Toggle Light / Dark',
+                icon: Icon(
+                  _themeMode == ThemeMode.dark
+                      ? Icons.light_mode_outlined
+                      : Icons.dark_mode_outlined,
+                ),
+                onPressed: () => setState(() {
+                  _themeMode = _themeMode == ThemeMode.dark
+                      ? ThemeMode.light
+                      : ThemeMode.dark;
+                }),
               ),
-              onPressed: () => setState(() {
-                _themeMode = _themeMode == ThemeMode.dark
-                    ? ThemeMode.light
-                    : ThemeMode.dark;
-              }),
-            ),
-          ],
-        ),
-        body: MorphLazyIndexedStack(
-          index: _selectedIndex,
-          itemCount: destinations.length,
-          itemBuilder: (context, tabIndex) {
-            if (tabIndex == 3) {
-              return _ControlsTab(
+            ],
+          ),
+          body: MorphLazyIndexedStack(
+            index: _selectedIndex,
+            itemCount: destinations.length,
+            itemBuilder: (context, tabIndex) {
+              if (tabIndex == 3) {
+                return _ControlsTab(
+                  controller: _scrollControllers[tabIndex],
+                  style: _style,
+                  scrollBehavior: _scrollBehavior,
+                  useSuperellipse: _useSuperellipse,
+                  rtlPreview: _rtlPreview,
+                  actionMode: _actionMode,
+                  seedColors: _seedColors,
+                  seedIndex: _seedIndex,
+                  onStyleChanged: (s) => setState(() => _style = s),
+                  onScrollBehaviorChanged: (b) =>
+                      setState(() => _scrollBehavior = b),
+                  onSuperellipseChanged: (v) =>
+                      setState(() => _useSuperellipse = v),
+                  onRtlChanged: (v) => setState(() => _rtlPreview = v),
+                  onActionModeChanged: (m) => setState(() => _actionMode = m),
+                  onSeedChanged: (i) => setState(() => _seedIndex = i),
+                  onClearBadge: () => setState(() => _badgeCount = 0),
+                );
+              }
+              return _ColorfulScrollTab(
                 controller: _scrollControllers[tabIndex],
-                style: _style,
-                actionMode: _actionMode,
-                seedColors: _seedColors,
-                seedIndex: _seedIndex,
-                onStyleChanged: (s) => setState(() => _style = s),
-                onActionModeChanged: (m) => setState(() => _actionMode = m),
-                onSeedChanged: (i) => setState(() => _seedIndex = i),
-                onClearBadge: () => setState(() => _badgeCount = 0),
+                title: destinations[tabIndex].label,
+                accent:
+                    _seedColors[(_seedIndex + tabIndex) % _seedColors.length],
               );
-            }
-            return _ColorfulScrollTab(
-              controller: _scrollControllers[tabIndex],
-              title: destinations[tabIndex].label,
-              accent: _seedColors[(_seedIndex + tabIndex) % _seedColors.length],
-            );
-          },
+            },
+          ),
         ),
       ),
     );
@@ -293,10 +312,16 @@ class _ControlsTab extends StatelessWidget {
   const _ControlsTab({
     required this.controller,
     required this.style,
+    required this.scrollBehavior,
+    required this.useSuperellipse,
+    required this.rtlPreview,
     required this.actionMode,
     required this.seedColors,
     required this.seedIndex,
     required this.onStyleChanged,
+    required this.onScrollBehaviorChanged,
+    required this.onSuperellipseChanged,
+    required this.onRtlChanged,
     required this.onActionModeChanged,
     required this.onSeedChanged,
     required this.onClearBadge,
@@ -304,10 +329,16 @@ class _ControlsTab extends StatelessWidget {
 
   final ScrollController controller;
   final MorphUiStyle style;
+  final MorphNavScrollBehavior scrollBehavior;
+  final bool useSuperellipse;
+  final bool rtlPreview;
   final _ActionMode actionMode;
   final List<Color> seedColors;
   final int seedIndex;
   final ValueChanged<MorphUiStyle> onStyleChanged;
+  final ValueChanged<MorphNavScrollBehavior> onScrollBehaviorChanged;
+  final ValueChanged<bool> onSuperellipseChanged;
+  final ValueChanged<bool> onRtlChanged;
   final ValueChanged<_ActionMode> onActionModeChanged;
   final ValueChanged<int> onSeedChanged;
   final VoidCallback onClearBadge;
@@ -360,6 +391,42 @@ class _ControlsTab extends StatelessWidget {
           ],
           selected: <_ActionMode>{actionMode},
           onSelectionChanged: (s) => onActionModeChanged(s.first),
+        ),
+        const SizedBox(height: 20),
+        Text('Scroll Behavior', style: textTheme.titleMedium),
+        const SizedBox(height: 8),
+        SegmentedButton<MorphNavScrollBehavior>(
+          segments: const <ButtonSegment<MorphNavScrollBehavior>>[
+            ButtonSegment<MorphNavScrollBehavior>(
+              value: MorphNavScrollBehavior.none,
+              label: Text('None'),
+            ),
+            ButtonSegment<MorphNavScrollBehavior>(
+              value: MorphNavScrollBehavior.compact,
+              label: Text('Compact'),
+            ),
+            ButtonSegment<MorphNavScrollBehavior>(
+              value: MorphNavScrollBehavior.hide,
+              label: Text('Hide'),
+            ),
+          ],
+          selected: <MorphNavScrollBehavior>{scrollBehavior},
+          onSelectionChanged: (s) => onScrollBehaviorChanged(s.first),
+        ),
+        const SizedBox(height: 12),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Superellipse Corners'),
+          subtitle: const Text('Continuous curvature in Cupertino glass mode'),
+          value: useSuperellipse,
+          onChanged: onSuperellipseChanged,
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('RTL Preview'),
+          subtitle: const Text('Mirror dock, indicator, rail, and glass lighting'),
+          value: rtlPreview,
+          onChanged: onRtlChanged,
         ),
         const SizedBox(height: 20),
         Text('Seed Color', style: textTheme.titleMedium),
