@@ -1,0 +1,23 @@
+# Dart / Flutter
+.dart_tool/
+.packages
+.pub/
+.pub-cache/
+build/
+coverage/
+doc/api/
+
+# Library package lockfile & local overrides
+pubspec.lock
+example/pubspec.lock
+pubspec_overrides.yaml
+example/pubspec_overrides.yaml
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.DS_Store
+Thumbs.db
