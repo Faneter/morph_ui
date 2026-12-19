@@ -7,9 +7,11 @@ void main() {
     const data = MorphNavThemeData();
     expect(data.style, MorphUiStyle.material);
     expect(data.glassEffect, MorphGlassEffect.blur);
-    expect(data.shaderRefraction, 0.24);
-    expect(data.shaderDispersion, 0.045);
-    expect(data.shaderRimIntensity, 0.45);
+    expect(data.shaderRefraction, 6.0);
+    expect(data.shaderBevelWidth, 12.0);
+    expect(data.shaderBlurRadius, 3.0);
+    expect(data.shaderDispersion, 0.7);
+    expect(data.shaderRimIntensity, 0.44);
     expect(data.useSuperellipse, isTrue);
     expect(data.scrollBehavior, MorphNavScrollBehavior.none);
     expect(data.barHeight, 60.0);
@@ -37,8 +39,10 @@ void main() {
       compactBarHeight: 44.0,
       compactActionButtonSize: 42.0,
       blurSigma: 24.0,
-      shaderRefraction: 0.24,
-      shaderDispersion: 0.03,
+      shaderRefraction: 9.0,
+      shaderBevelWidth: 14.0,
+      shaderBlurRadius: 2.0,
+      shaderDispersion: 1.1,
       shaderRimIntensity: 0.5,
       enableHaptics: false,
       railBreakpoint: 720.0,
@@ -52,8 +56,10 @@ void main() {
     expect(updated.compactBarHeight, 44.0);
     expect(updated.compactActionButtonSize, 42.0);
     expect(updated.blurSigma, 24.0);
-    expect(updated.shaderRefraction, 0.24);
-    expect(updated.shaderDispersion, 0.03);
+    expect(updated.shaderRefraction, 9.0);
+    expect(updated.shaderBevelWidth, 14.0);
+    expect(updated.shaderBlurRadius, 2.0);
+    expect(updated.shaderDispersion, 1.1);
     expect(updated.shaderRimIntensity, 0.5);
     expect(updated.enableHaptics, isFalse);
     expect(updated.railBreakpoint, 720.0);
@@ -74,8 +80,10 @@ void main() {
       actionButtonSize: 56.0,
       compactActionButtonSize: 48.0,
       blurSigma: 10.0,
-      shaderRefraction: 0.10,
-      shaderDispersion: 0.01,
+      shaderRefraction: 4.0,
+      shaderBevelWidth: 10.0,
+      shaderBlurRadius: 2.0,
+      shaderDispersion: 0.4,
       shaderRimIntensity: 0.20,
       indicatorSpring: SpringDescription(
         mass: 1.0,
@@ -93,8 +101,10 @@ void main() {
       actionButtonSize: 64.0,
       compactActionButtonSize: 40.0,
       blurSigma: 22.0,
-      shaderRefraction: 0.30,
-      shaderDispersion: 0.05,
+      shaderRefraction: 8.0,
+      shaderBevelWidth: 18.0,
+      shaderBlurRadius: 6.0,
+      shaderDispersion: 1.2,
       shaderRimIntensity: 0.60,
       indicatorSpring: SpringDescription(
         mass: 2.0,
@@ -116,8 +126,10 @@ void main() {
     expect(early.actionButtonSize, 58.0);
     expect(early.compactActionButtonSize, 46.0);
     expect(early.blurSigma, 13.0);
-    expect(early.shaderRefraction, closeTo(0.15, 1e-6));
-    expect(early.shaderDispersion, closeTo(0.02, 1e-6));
+    expect(early.shaderRefraction, closeTo(5.0, 1e-6));
+    expect(early.shaderBevelWidth, closeTo(12.0, 1e-6));
+    expect(early.shaderBlurRadius, closeTo(3.0, 1e-6));
+    expect(early.shaderDispersion, closeTo(0.6, 1e-6));
     expect(early.shaderRimIntensity, closeTo(0.30, 1e-6));
     expect(early.indicatorSpring.mass, 1.25);
     expect(early.indicatorSpring.stiffness, 450.0);
@@ -133,8 +145,10 @@ void main() {
     expect(late.actionButtonSize, 62.0);
     expect(late.compactActionButtonSize, 42.0);
     expect(late.blurSigma, 19.0);
-    expect(late.shaderRefraction, closeTo(0.25, 1e-6));
-    expect(late.shaderDispersion, closeTo(0.04, 1e-6));
+    expect(late.shaderRefraction, closeTo(7.0, 1e-6));
+    expect(late.shaderBevelWidth, closeTo(16.0, 1e-6));
+    expect(late.shaderBlurRadius, closeTo(5.0, 1e-6));
+    expect(late.shaderDispersion, closeTo(1.0, 1e-6));
     expect(late.shaderRimIntensity, closeTo(0.50, 1e-6));
     expect(late.indicatorSpring.mass, 1.75);
     expect(late.indicatorSpring.stiffness, 550.0);
