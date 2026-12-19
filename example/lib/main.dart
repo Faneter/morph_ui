@@ -1,0 +1,402 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:morph_ui/morph_ui.dart';
+
+void main() {
+  runApp(const MorphUiExampleApp());
+}
+
+enum _ActionMode { primary, tonal, hidden }
+
+class MorphUiExampleApp extends StatefulWidget {
+  const MorphUiExampleApp({super.key});
+
+  @override
+  State<MorphUiExampleApp> createState() => _MorphUiExampleAppState();
+}
+
+class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
+  static const List<Color> _seedColors = <Color>[
+    Color(0xFF007AFF),
+    Color(0xFF0F766E),
+    Color(0xFF6750A4),
+    Color(0xFFD9465F),
+    Color(0xFFC26D00),
+  ];
+
+  MorphUiStyle _style = MorphUiStyle.cupertino;
+  ThemeMode _themeMode = ThemeMode.light;
+  int _seedIndex = 0;
+  int _selectedIndex = 0;
+  _ActionMode _actionMode = _ActionMode.primary;
+  bool _actionLoading = false;
+  int _badgeCount = 3;
+
+  final List<ScrollController> _scrollControllers = List<ScrollController>.generate(
+    4,
+    (_) => ScrollController(),
+  );
+
+  @override
+  void dispose() {
+    for (final c in _scrollControllers) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _scrollToTop(int index) {
+    final controller = _scrollControllers[index];
+    if (!controller.hasClients) return;
+    controller.animateTo(
+      0,
+      duration: const Duration(milliseconds: 360),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  Future<void> _triggerAction() async {
+    if (_actionLoading) return;
+    setState(() => _actionLoading = true);
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    if (!mounted) return;
+    setState(() {
+      _actionLoading = false;
+      _badgeCount += 1;
+    });
+  }
+
+  ThemeData _buildTheme(Brightness brightness) {
+    final isCupertino = _style == MorphUiStyle.cupertino;
+    final isDark = brightness == Brightness.dark;
+    final seed = _seedColors[_seedIndex];
+    final scheme = ColorScheme.fromSeed(
+      seedColor: seed,
+      brightness: brightness,
+    );
+
+    final effectiveScheme = isCupertino
+        ? scheme.copyWith(
+            surface: isDark ? const Color(0xFF000000) : const Color(0xFFF2F2F7),
+            surfaceContainerLow:
+                isDark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF),
+          )
+        : scheme;
+
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: effectiveScheme,
+      scaffoldBackgroundColor: effectiveScheme.surface,
+      extensions: <ThemeExtension<dynamic>>[
+        MorphNavThemeData(style: _style),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final destinations = <MorphNavDestination>[
+      const MorphNavDestination(
+        label: 'Feed',
+        icon: Icons.dynamic_feed_outlined,
+        selectedIcon: Icons.dynamic_feed,
+      ),
+      MorphNavDestination(
+        label: 'Inbox',
+        icon: Icons.inbox_outlined,
+        selectedIcon: Icons.inbox,
+        badge: _badgeCount > 0
+            ? Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: Colors.redAccent,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '$_badgeCount',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              )
+            : null,
+      ),
+      const MorphNavDestination(
+        label: 'Stats',
+        icon: Icons.pie_chart_outline,
+        selectedIcon: Icons.pie_chart,
+      ),
+      const MorphNavDestination(
+        label: 'Settings',
+        icon: Icons.tune_outlined,
+        selectedIcon: Icons.tune,
+      ),
+    ];
+
+    final MorphNavAction? action;
+    switch (_actionMode) {
+      case _ActionMode.hidden:
+        action = null;
+      case _ActionMode.primary:
+        action = MorphNavAction(
+          icon: Icons.add,
+          tooltip: 'Add item (simulated async)',
+          prominence: MorphNavActionProminence.primary,
+          loading: _actionLoading,
+          onPressed: _triggerAction,
+        );
+      case _ActionMode.tonal:
+        action = MorphNavAction(
+          icon: Icons.refresh,
+          tooltip: 'Sync tab (simulated async)',
+          prominence: MorphNavActionProminence.tonal,
+          loading: _actionLoading,
+          onPressed: _triggerAction,
+        );
+    }
+
+    return MaterialApp(
+      title: 'morph_ui Showcase',
+      debugShowCheckedModeBanner: false,
+      themeMode: _themeMode,
+      theme: _buildTheme(Brightness.light),
+      darkTheme: _buildTheme(Brightness.dark),
+      home: AdaptiveMorphNavScaffold(
+        destinations: destinations,
+        selectedIndex: _selectedIndex,
+        onDestinationSelected: (i) => setState(() => _selectedIndex = i),
+        onDestinationReselected: _scrollToTop,
+        action: action,
+        appBar: AppBar(
+          title: const Text('morph_ui Navigation'),
+          actions: <Widget>[
+            IconButton(
+              tooltip: 'Toggle Light / Dark',
+              icon: Icon(
+                _themeMode == ThemeMode.dark
+                    ? Icons.light_mode_outlined
+                    : Icons.dark_mode_outlined,
+              ),
+              onPressed: () => setState(() {
+                _themeMode = _themeMode == ThemeMode.dark
+                    ? ThemeMode.light
+                    : ThemeMode.dark;
+              }),
+            ),
+          ],
+        ),
+        body: MorphLazyIndexedStack(
+          index: _selectedIndex,
+          itemCount: destinations.length,
+          itemBuilder: (context, tabIndex) {
+            if (tabIndex == 3) {
+              return _ControlsTab(
+                controller: _scrollControllers[tabIndex],
+                style: _style,
+                actionMode: _actionMode,
+                seedColors: _seedColors,
+                seedIndex: _seedIndex,
+                onStyleChanged: (s) => setState(() => _style = s),
+                onActionModeChanged: (m) => setState(() => _actionMode = m),
+                onSeedChanged: (i) => setState(() => _seedIndex = i),
+                onClearBadge: () => setState(() => _badgeCount = 0),
+              );
+            }
+            return _ColorfulScrollTab(
+              controller: _scrollControllers[tabIndex],
+              title: destinations[tabIndex].label,
+              accent: _seedColors[(_seedIndex + tabIndex) % _seedColors.length],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _ColorfulScrollTab extends StatelessWidget {
+  const _ColorfulScrollTab({
+    required this.controller,
+    required this.title,
+    required this.accent,
+  });
+
+  final ScrollController controller;
+  final String title;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final isRail = MorphNavScope.isUsingRailOf(context);
+    return ListView.builder(
+      controller: controller,
+      padding: MorphNavScope.contentPaddingOf(
+        context,
+        const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      ),
+      itemCount: 24,
+      itemBuilder: (context, index) {
+        final hue = (HSLColor.fromColor(accent).hue + index * 18) % 360;
+        final cardColor =
+            HSLColor.fromAHSL(1, hue, 0.58, index.isEven ? 0.50 : 0.42)
+                .toColor();
+        return Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: cardColor.withValues(alpha: 0.88),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            children: <Widget>[
+              CircleAvatar(
+                backgroundColor: Colors.white.withValues(alpha: 0.24),
+                foregroundColor: Colors.white,
+                child: Text('${index + 1}'),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      '$title Card #${index + 1}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      isRail
+                          ? 'Wide NavigationRail mode — scroll position kept on resize'
+                          : 'Scroll behind the floating dock · Tap active tab to scroll top',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ControlsTab extends StatelessWidget {
+  const _ControlsTab({
+    required this.controller,
+    required this.style,
+    required this.actionMode,
+    required this.seedColors,
+    required this.seedIndex,
+    required this.onStyleChanged,
+    required this.onActionModeChanged,
+    required this.onSeedChanged,
+    required this.onClearBadge,
+  });
+
+  final ScrollController controller;
+  final MorphUiStyle style;
+  final _ActionMode actionMode;
+  final List<Color> seedColors;
+  final int seedIndex;
+  final ValueChanged<MorphUiStyle> onStyleChanged;
+  final ValueChanged<_ActionMode> onActionModeChanged;
+  final ValueChanged<int> onSeedChanged;
+  final VoidCallback onClearBadge;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return ListView(
+      controller: controller,
+      padding: MorphNavScope.contentPaddingOf(
+        context,
+        const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      ),
+      children: <Widget>[
+        Text('UI Style', style: textTheme.titleMedium),
+        const SizedBox(height: 8),
+        SegmentedButton<MorphUiStyle>(
+          segments: const <ButtonSegment<MorphUiStyle>>[
+            ButtonSegment<MorphUiStyle>(
+              value: MorphUiStyle.cupertino,
+              label: Text('Cupertino Glass'),
+              icon: Icon(Icons.blur_on),
+            ),
+            ButtonSegment<MorphUiStyle>(
+              value: MorphUiStyle.material,
+              label: Text('Material Tonal'),
+              icon: Icon(Icons.layers_outlined),
+            ),
+          ],
+          selected: <MorphUiStyle>{style},
+          onSelectionChanged: (s) => onStyleChanged(s.first),
+        ),
+        const SizedBox(height: 20),
+        Text('Action Island Mode', style: textTheme.titleMedium),
+        const SizedBox(height: 8),
+        SegmentedButton<_ActionMode>(
+          segments: const <ButtonSegment<_ActionMode>>[
+            ButtonSegment<_ActionMode>(
+              value: _ActionMode.primary,
+              label: Text('Primary'),
+            ),
+            ButtonSegment<_ActionMode>(
+              value: _ActionMode.tonal,
+              label: Text('Tonal'),
+            ),
+            ButtonSegment<_ActionMode>(
+              value: _ActionMode.hidden,
+              label: Text('Hidden'),
+            ),
+          ],
+          selected: <_ActionMode>{actionMode},
+          onSelectionChanged: (s) => onActionModeChanged(s.first),
+        ),
+        const SizedBox(height: 20),
+        Text('Seed Color', style: textTheme.titleMedium),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 12,
+          children: List<Widget>.generate(seedColors.length, (i) {
+            final selected = i == seedIndex;
+            return GestureDetector(
+              onTap: () => onSeedChanged(i),
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: seedColors[i],
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected
+                        ? Theme.of(context).colorScheme.onSurface
+                        : Colors.transparent,
+                    width: 2.5,
+                  ),
+                ),
+                child: selected
+                    ? const Icon(Icons.check, size: 18, color: Colors.white)
+                    : null,
+              ),
+            );
+          }),
+        ),
+        const SizedBox(height: 24),
+        FilledButton.tonalIcon(
+          onPressed: onClearBadge,
+          icon: const Icon(Icons.done_all),
+          label: const Text('Clear Inbox Badge'),
+        ),
+      ],
+    );
+  }
+}
