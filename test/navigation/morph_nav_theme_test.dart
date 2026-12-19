@@ -7,6 +7,9 @@ void main() {
     const data = MorphNavThemeData();
     expect(data.style, MorphUiStyle.material);
     expect(data.glassEffect, MorphGlassEffect.blur);
+    expect(data.shaderRefraction, 0.16);
+    expect(data.shaderDispersion, 0.018);
+    expect(data.shaderRimIntensity, 0.34);
     expect(data.useSuperellipse, isTrue);
     expect(data.scrollBehavior, MorphNavScrollBehavior.none);
     expect(data.barHeight, 60.0);
@@ -28,22 +31,30 @@ void main() {
     const base = MorphNavThemeData();
     final updated = base.copyWith(
       style: MorphUiStyle.cupertino,
+      glassEffect: MorphGlassEffect.shader,
       useSuperellipse: false,
       scrollBehavior: MorphNavScrollBehavior.hide,
       compactBarHeight: 44.0,
       compactActionButtonSize: 42.0,
       blurSigma: 24.0,
+      shaderRefraction: 0.24,
+      shaderDispersion: 0.03,
+      shaderRimIntensity: 0.5,
       enableHaptics: false,
       railBreakpoint: 720.0,
     );
 
     expect(updated, isNot(equals(base)));
     expect(updated.style, MorphUiStyle.cupertino);
+    expect(updated.glassEffect, MorphGlassEffect.shader);
     expect(updated.useSuperellipse, isFalse);
     expect(updated.scrollBehavior, MorphNavScrollBehavior.hide);
     expect(updated.compactBarHeight, 44.0);
     expect(updated.compactActionButtonSize, 42.0);
     expect(updated.blurSigma, 24.0);
+    expect(updated.shaderRefraction, 0.24);
+    expect(updated.shaderDispersion, 0.03);
+    expect(updated.shaderRimIntensity, 0.5);
     expect(updated.enableHaptics, isFalse);
     expect(updated.railBreakpoint, 720.0);
 
@@ -55,6 +66,7 @@ void main() {
   test('lerp interpolates continuous fields and switches enums at 0.5', () {
     const a = MorphNavThemeData(
       style: MorphUiStyle.material,
+      glassEffect: MorphGlassEffect.blur,
       useSuperellipse: true,
       scrollBehavior: MorphNavScrollBehavior.none,
       barHeight: 60.0,
@@ -62,6 +74,9 @@ void main() {
       actionButtonSize: 56.0,
       compactActionButtonSize: 48.0,
       blurSigma: 10.0,
+      shaderRefraction: 0.10,
+      shaderDispersion: 0.01,
+      shaderRimIntensity: 0.20,
       indicatorSpring: SpringDescription(
         mass: 1.0,
         stiffness: 400.0,
@@ -70,6 +85,7 @@ void main() {
     );
     const b = MorphNavThemeData(
       style: MorphUiStyle.cupertino,
+      glassEffect: MorphGlassEffect.shader,
       useSuperellipse: false,
       scrollBehavior: MorphNavScrollBehavior.compact,
       barHeight: 70.0,
@@ -77,6 +93,9 @@ void main() {
       actionButtonSize: 64.0,
       compactActionButtonSize: 40.0,
       blurSigma: 22.0,
+      shaderRefraction: 0.30,
+      shaderDispersion: 0.05,
+      shaderRimIntensity: 0.60,
       indicatorSpring: SpringDescription(
         mass: 2.0,
         stiffness: 600.0,
@@ -89,6 +108,7 @@ void main() {
 
     final early = a.lerp(b, 0.25);
     expect(early.style, MorphUiStyle.material);
+    expect(early.glassEffect, MorphGlassEffect.blur);
     expect(early.useSuperellipse, isTrue);
     expect(early.scrollBehavior, MorphNavScrollBehavior.none);
     expect(early.barHeight, 62.5);
@@ -96,12 +116,16 @@ void main() {
     expect(early.actionButtonSize, 58.0);
     expect(early.compactActionButtonSize, 46.0);
     expect(early.blurSigma, 13.0);
+    expect(early.shaderRefraction, closeTo(0.15, 1e-6));
+    expect(early.shaderDispersion, closeTo(0.02, 1e-6));
+    expect(early.shaderRimIntensity, closeTo(0.30, 1e-6));
     expect(early.indicatorSpring.mass, 1.25);
     expect(early.indicatorSpring.stiffness, 450.0);
     expect(early.indicatorSpring.damping, 35.0);
 
     final late = a.lerp(b, 0.75);
     expect(late.style, MorphUiStyle.cupertino);
+    expect(late.glassEffect, MorphGlassEffect.shader);
     expect(late.useSuperellipse, isFalse);
     expect(late.scrollBehavior, MorphNavScrollBehavior.compact);
     expect(late.barHeight, 67.5);
@@ -109,6 +133,9 @@ void main() {
     expect(late.actionButtonSize, 62.0);
     expect(late.compactActionButtonSize, 42.0);
     expect(late.blurSigma, 19.0);
+    expect(late.shaderRefraction, closeTo(0.25, 1e-6));
+    expect(late.shaderDispersion, closeTo(0.04, 1e-6));
+    expect(late.shaderRimIntensity, closeTo(0.50, 1e-6));
     expect(late.indicatorSpring.mass, 1.75);
     expect(late.indicatorSpring.stiffness, 550.0);
     expect(late.indicatorSpring.damping, 45.0);
