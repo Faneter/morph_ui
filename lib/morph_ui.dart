@@ -1,2 +1,4 @@
 /// Dual-style (Material 3 + Cupertino) adaptive Flutter UI component library.
-library morph_ui;
+library;
+
+export 'navigation.dart';
