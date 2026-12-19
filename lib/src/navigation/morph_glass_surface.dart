@@ -1,18 +1,24 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'morph_liquid_glass_shader.dart';
 import 'morph_nav_theme.dart';
 
 /// Pluggable surface chrome used by [MorphFloatingNavBar] islands.
 ///
-/// - In [MorphUiStyle.cupertino], applies frosted translucency using
-///   [BackdropFilter.grouped] when inside a [BackdropGroup] (sharing a single
-///   backdrop texture sample across islands), falling back to a standalone
-///   [BackdropFilter] otherwise.
+/// - In [MorphUiStyle.cupertino]:
+///   - [MorphGlassEffect.blur]: applies frosted translucency using
+///     [BackdropFilter.grouped] when inside a [BackdropGroup] (sharing a single
+///     backdrop texture sample across islands), falling back to a standalone
+///     [BackdropFilter] otherwise.
+///   - [MorphGlassEffect.shader]: composes an inner Gaussian blur with the
+///     lightweight optical refraction fragment shader on Impeller, automatically
+///     falling back to the blur path on Skia, Web, or while loading.
 /// - In [MorphUiStyle.material], renders an anti-aliased tonal [Material]
 ///   surface with zero offscreen blur and native ink ripple support.
-class MorphGlassSurface extends StatelessWidget {
+class MorphGlassSurface extends StatefulWidget {
   const MorphGlassSurface({
     super.key,
     required this.child,
@@ -20,6 +26,9 @@ class MorphGlassSurface extends StatelessWidget {
     this.glassEffect,
     this.isCircle = false,
     this.blurSigma,
+    this.shaderRefraction,
+    this.shaderDispersion,
+    this.shaderRimIntensity,
     this.materialColor,
     this.materialBorderSide,
     this.materialElevation = 3.0,
@@ -42,11 +51,22 @@ class MorphGlassSurface extends StatelessWidget {
   final MorphGlassEffect? glassEffect;
 
   /// Whether the surface is a circle (`CircleBorder` / `ClipOval`) or a
-  /// pill/rounded rectangle (`StadiumBorder` / `ClipRRect`).
+  /// pill/rounded rectangle (`StadiumBorder` / `ClipRRect` /
+  /// `ClipRSuperellipse`).
   final bool isCircle;
 
-  /// Blur sigma override for [MorphGlassEffect.blur].
+  /// Blur sigma override for [MorphGlassEffect.blur] and the inner frosted
+  /// pass of [MorphGlassEffect.shader].
   final double? blurSigma;
+
+  /// Optional override for [MorphNavThemeData.shaderRefraction].
+  final double? shaderRefraction;
+
+  /// Optional override for [MorphNavThemeData.shaderDispersion].
+  final double? shaderDispersion;
+
+  /// Optional override for [MorphNavThemeData.shaderRimIntensity].
+  final double? shaderRimIntensity;
 
   /// Background color for [MorphUiStyle.material].
   final Color? materialColor;
@@ -81,41 +101,104 @@ class MorphGlassSurface extends StatelessWidget {
   final bool? useSuperellipse;
 
   @override
+  State<MorphGlassSurface> createState() => _MorphGlassSurfaceState();
+}
+
+class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
+  ui.FragmentShader? _shader;
+  bool _listeningToShader = false;
+
+  void _syncShaderLifecycle({
+    required bool wantsShader,
+  }) {
+    if (wantsShader && MorphLiquidGlassShader.isSupported) {
+      if (!_listeningToShader) {
+        MorphLiquidGlassShader.listenable.addListener(_onShaderReady);
+        _listeningToShader = true;
+      }
+      if (!MorphLiquidGlassShader.isLoaded &&
+          !MorphLiquidGlassShader.hasFailed) {
+        MorphLiquidGlassShader.prewarm();
+      }
+    } else {
+      _detachShaderListener();
+      _disposeShaderInstance();
+    }
+  }
+
+  void _onShaderReady() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  void _detachShaderListener() {
+    if (_listeningToShader) {
+      MorphLiquidGlassShader.listenable.removeListener(_onShaderReady);
+      _listeningToShader = false;
+    }
+  }
+
+  void _disposeShaderInstance() {
+    _shader?.dispose();
+    _shader = null;
+  }
+
+  @override
+  void dispose() {
+    _detachShaderListener();
+    _disposeShaderInstance();
+    super.dispose();
+  }
+
+  Widget _buildBlurFilter({
+    required BuildContext context,
+    required double sigma,
+    required Widget child,
+  }) {
+    final filter = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma);
+    final hasGroup = BackdropGroup.of(context) != null;
+    return hasGroup
+        ? BackdropFilter.grouped(filter: filter, child: child)
+        : BackdropFilter(filter: filter, child: child);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final navTheme = MorphNavThemeData.of(context);
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final isCupertino = isMorphCupertino(context, override: style);
+    final isCupertino = isMorphCupertino(context, override: widget.style);
 
     if (!isCupertino) {
-      final side = materialBorderSide ??
+      _syncShaderLifecycle(wantsShader: false);
+      final side = widget.materialBorderSide ??
           BorderSide(
             color: cs.outlineVariant.withValues(alpha: 0.45),
             width: 0.8,
           );
-      final ShapeBorder shape = isCircle
+      final ShapeBorder shape = widget.isCircle
           ? CircleBorder(side: side)
-          : (borderRadius != null
+          : (widget.borderRadius != null
               ? RoundedRectangleBorder(
-                  borderRadius: borderRadius!,
+                  borderRadius: widget.borderRadius!,
                   side: side,
                 )
               : StadiumBorder(side: side));
       return Material(
         shape: shape,
-        color: materialColor ?? cs.surfaceContainerHigh,
-        elevation: materialElevation,
-        shadowColor:
-            materialShadowColor ?? cs.shadow.withValues(alpha: isDark ? 0.40 : 0.16),
+        color: widget.materialColor ?? cs.surfaceContainerHigh,
+        elevation: widget.materialElevation,
+        shadowColor: widget.materialShadowColor ??
+            cs.shadow.withValues(alpha: isDark ? 0.40 : 0.16),
         clipBehavior: Clip.antiAlias,
-        child: child,
+        child: widget.child,
       );
     }
 
-    final effectiveSigma = blurSigma ?? navTheme.blurSigma;
-    final effectiveRadius = borderRadius ?? BorderRadius.circular(999);
-    final gradientColors = cupertinoGradientColors ??
+    final effectiveSigma = widget.blurSigma ?? navTheme.blurSigma;
+    final effectiveRadius = widget.borderRadius ?? BorderRadius.circular(999);
+    final gradientColors = widget.cupertinoGradientColors ??
         (isDark
             ? <Color>[
                 const Color(0xFF2C2C2E).withValues(alpha: 0.70),
@@ -125,20 +208,23 @@ class MorphGlassSurface extends StatelessWidget {
                 Colors.white.withValues(alpha: 0.76),
                 Colors.white.withValues(alpha: 0.56),
               ]);
-    final borderColor = cupertinoBorderColor ??
+    final borderColor = widget.cupertinoBorderColor ??
         Colors.white.withValues(alpha: isDark ? 0.18 : 0.84);
-    final shadows = cupertinoShadows ??
+    final shadows = widget.cupertinoShadows ??
         <BoxShadow>[
           BoxShadow(
             color: Colors.black.withValues(alpha: isDark ? 0.42 : 0.11),
-            blurRadius: isCircle ? 18 : 22,
-            offset: Offset(0, isCircle ? 6 : 8),
+            blurRadius: widget.isCircle ? 18 : 22,
+            offset: Offset(0, widget.isCircle ? 6 : 8),
           ),
         ];
 
-    final effectiveEffect = glassEffect ?? navTheme.glassEffect;
+    final effectiveEffect = widget.glassEffect ?? navTheme.glassEffect;
     final effectiveUseSuperellipse =
-        !isCircle && (useSuperellipse ?? navTheme.useSuperellipse);
+        !widget.isCircle && (widget.useSuperellipse ?? navTheme.useSuperellipse);
+    final wantsShader = effectiveEffect == MorphGlassEffect.shader;
+    _syncShaderLifecycle(wantsShader: wantsShader);
+
     final gradient = LinearGradient(
       begin: AlignmentDirectional.topStart,
       end: AlignmentDirectional.bottomEnd,
@@ -152,40 +238,84 @@ class MorphGlassSurface extends StatelessWidget {
                 borderRadius: effectiveRadius,
                 side: BorderSide(
                   color: borderColor,
-                  width: cupertinoBorderWidth,
+                  width: widget.cupertinoBorderWidth,
                 ),
               ),
               gradient: gradient,
             ),
-            child: child,
+            child: widget.child,
           )
         : DecoratedBox(
             decoration: BoxDecoration(
-              shape: isCircle ? BoxShape.circle : BoxShape.rectangle,
-              borderRadius: isCircle ? null : effectiveRadius,
+              shape: widget.isCircle ? BoxShape.circle : BoxShape.rectangle,
+              borderRadius: widget.isCircle ? null : effectiveRadius,
               gradient: gradient,
               border: Border.all(
                 color: borderColor,
-                width: cupertinoBorderWidth,
+                width: widget.cupertinoBorderWidth,
               ),
             ),
-            child: child,
+            child: widget.child,
           );
 
+    final bool canUseShader = wantsShader &&
+        MorphLiquidGlassShader.isSupported &&
+        MorphLiquidGlassShader.isLoaded;
+
     final Widget filtered;
-    switch (effectiveEffect) {
-      case MorphGlassEffect.blur:
-        final filter = ui.ImageFilter.blur(
-          sigmaX: effectiveSigma,
-          sigmaY: effectiveSigma,
-        );
-        final hasGroup = BackdropGroup.of(context) != null;
-        filtered = hasGroup
-            ? BackdropFilter.grouped(filter: filter, child: decorated)
-            : BackdropFilter(filter: filter, child: decorated);
+    if (canUseShader) {
+      final isRtl = Directionality.of(context) == TextDirection.rtl;
+      final refraction = widget.shaderRefraction ?? navTheme.shaderRefraction;
+      final dispersion = widget.shaderDispersion ?? navTheme.shaderDispersion;
+      final rimIntensity =
+          widget.shaderRimIntensity ?? navTheme.shaderRimIntensity;
+      final shader = _shader ??= MorphLiquidGlassShader.program!.fragmentShader();
+
+      filtered = LayoutBuilder(
+        builder: (context, constraints) {
+          final double cornerRatio;
+          if (widget.isCircle) {
+            cornerRatio = 0.5;
+          } else {
+            final minSide = math.min(
+              constraints.maxWidth.isFinite ? constraints.maxWidth : 60.0,
+              constraints.maxHeight.isFinite ? constraints.maxHeight : 60.0,
+            );
+            cornerRatio = minSide > 0
+                ? (effectiveRadius.topLeft.x / minSide).clamp(0.0, 0.5)
+                : 0.5;
+          }
+          MorphLiquidGlassShader.configureShader(
+            shader,
+            cornerRatio: cornerRatio,
+            refraction: refraction,
+            dispersion: dispersion,
+            rimIntensity: rimIntensity,
+            isRtl: isRtl,
+            isDark: isDark,
+            useSuperellipse: effectiveUseSuperellipse,
+          );
+          final composed = MorphLiquidGlassShader.buildComposedFilter(
+            shader: shader,
+            blurSigma: effectiveSigma,
+          );
+          // Standalone BackdropFilter (not grouped) so pill and circular orb
+          // each receive their own exact texture size and SDF aspect ratio.
+          return BackdropFilter(
+            filter: composed,
+            child: decorated,
+          );
+        },
+      );
+    } else {
+      filtered = _buildBlurFilter(
+        context: context,
+        sigma: effectiveSigma,
+        child: decorated,
+      );
     }
 
-    final Widget clipped = isCircle
+    final Widget clipped = widget.isCircle
         ? ClipOval(child: filtered)
         : (effectiveUseSuperellipse
             ? ClipRSuperellipse(borderRadius: effectiveRadius, child: filtered)
@@ -200,8 +330,8 @@ class MorphGlassSurface extends StatelessWidget {
               shadows: shadows,
             )
           : BoxDecoration(
-              shape: isCircle ? BoxShape.circle : BoxShape.rectangle,
-              borderRadius: isCircle ? null : effectiveRadius,
+              shape: widget.isCircle ? BoxShape.circle : BoxShape.rectangle,
+              borderRadius: widget.isCircle ? null : effectiveRadius,
               boxShadow: shadows,
             ),
       child: clipped,
