@@ -69,9 +69,9 @@ class MorphLiquidGlassShader {
     }
   }
 
-  /// Writes dimensionless optical parameters into float uniform slots `2..9`
-  /// (slots `0, 1` are reserved for `u_size`, populated automatically by
-  /// Impeller when used with [ui.ImageFilter.shader]).
+  /// Writes physical-pixel optical parameters and widget bounds into float
+  /// uniform slots `2..14` (slots `0, 1` are reserved for `u_size`, populated
+  /// automatically by Impeller when used with [ui.ImageFilter.shader]).
   static void configureShader(
     ui.FragmentShader shader, {
     required double cornerRatio,
@@ -81,17 +81,24 @@ class MorphLiquidGlassShader {
     required bool isRtl,
     required bool isDark,
     required bool useSuperellipse,
-    double blurRadius = 0.014,
+    double blurRadius = 6.0,
+    double bevelWidth = 24.0,
+    Rect widgetRect = Rect.zero,
   }) {
     shader
       ..setFloat(2, cornerRatio.clamp(0.0, 0.5))
-      ..setFloat(3, refraction.clamp(0.0, 0.6))
-      ..setFloat(4, dispersion.clamp(0.0, 0.25))
+      ..setFloat(3, refraction.clamp(0.0, 64.0))
+      ..setFloat(4, dispersion.clamp(0.0, 16.0))
       ..setFloat(5, rimIntensity.clamp(0.0, 1.0))
       ..setFloat(6, isRtl ? 1.0 : -1.0)
       ..setFloat(7, isDark ? 1.0 : 0.0)
       ..setFloat(8, useSuperellipse ? 4.0 : 2.0)
-      ..setFloat(9, blurRadius.clamp(0.0, 0.04));
+      ..setFloat(9, blurRadius.clamp(0.0, 32.0))
+      ..setFloat(10, bevelWidth.clamp(1.0, 128.0))
+      ..setFloat(11, widgetRect.left)
+      ..setFloat(12, widgetRect.top)
+      ..setFloat(13, widgetRect.width)
+      ..setFloat(14, widgetRect.height);
   }
 
   /// Creates the single-pass liquid glass [ui.ImageFilter] without wrapping it

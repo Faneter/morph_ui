@@ -441,12 +441,12 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
         colors: usingLiquidShader
             ? (isDark
                 ? <Color>[
-                    Colors.white.withValues(alpha: 0.26),
-                    Colors.white.withValues(alpha: 0.14),
+                    Colors.white.withValues(alpha: 0.28),
+                    Colors.white.withValues(alpha: 0.16),
                   ]
                 : <Color>[
-                    Colors.white.withValues(alpha: 0.54),
-                    Colors.white.withValues(alpha: 0.32),
+                    Colors.white.withValues(alpha: 0.58),
+                    Colors.white.withValues(alpha: 0.34),
                   ])
             : (isDark
                 ? <Color>[
@@ -762,12 +762,12 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
       cupertinoGradient = usingLiquidShader
           ? (isDark
               ? <Color>[
-                  cs.primary.withValues(alpha: action.enabled ? 0.42 : 0.22),
-                  cs.primary.withValues(alpha: action.enabled ? 0.24 : 0.14),
+                  cs.primary.withValues(alpha: action.enabled ? 0.44 : 0.22),
+                  cs.primary.withValues(alpha: action.enabled ? 0.26 : 0.14),
                 ]
               : <Color>[
-                  Colors.white.withValues(alpha: 0.26),
-                  Colors.white.withValues(alpha: 0.12),
+                  Colors.white.withValues(alpha: 0.28),
+                  Colors.white.withValues(alpha: 0.16),
                 ])
           : (isDark
               ? <Color>[

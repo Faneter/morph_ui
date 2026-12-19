@@ -105,8 +105,30 @@ class MorphGlassSurface extends StatefulWidget {
 }
 
 class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
+  final GlobalKey _surfaceKey = GlobalKey(debugLabel: 'MorphGlassSurface');
   ui.FragmentShader? _shader;
   bool _listeningToShader = false;
+  bool _rectUpdateScheduled = false;
+  Rect _globalLogicalRect = Rect.zero;
+
+  void _scheduleRectMeasure() {
+    if (_rectUpdateScheduled) return;
+    _rectUpdateScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _rectUpdateScheduled = false;
+      if (!mounted) return;
+      final ro = _surfaceKey.currentContext?.findRenderObject();
+      if (ro is! RenderBox || !ro.hasSize) return;
+      final origin = ro.localToGlobal(Offset.zero);
+      final next = origin & ro.size;
+      if ((next.left - _globalLogicalRect.left).abs() > 0.5 ||
+          (next.top - _globalLogicalRect.top).abs() > 0.5 ||
+          (next.width - _globalLogicalRect.width).abs() > 0.5 ||
+          (next.height - _globalLogicalRect.height).abs() > 0.5) {
+        setState(() => _globalLogicalRect = next);
+      }
+    });
+  }
 
   void _syncShaderLifecycle({
     required bool wantsShader,
@@ -212,12 +234,12 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
         (canUseShader
             ? (isDark
                 ? <Color>[
-                    const Color(0xFF2C2C2E).withValues(alpha: 0.30),
-                    const Color(0xFF1C1C1E).withValues(alpha: 0.16),
+                    const Color(0xFF2C2C2E).withValues(alpha: 0.38),
+                    const Color(0xFF1C1C1E).withValues(alpha: 0.24),
                   ]
                 : <Color>[
-                    Colors.white.withValues(alpha: 0.24),
-                    Colors.white.withValues(alpha: 0.10),
+                    Colors.white.withValues(alpha: 0.28),
+                    Colors.white.withValues(alpha: 0.16),
                   ])
             : (isDark
                 ? <Color>[
@@ -274,12 +296,23 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
 
     final Widget filtered;
     if (canUseShader) {
+      _scheduleRectMeasure();
+      final dpr = MediaQuery.devicePixelRatioOf(context);
       final isRtl = Directionality.of(context) == TextDirection.rtl;
-      final refraction = widget.shaderRefraction ?? navTheme.shaderRefraction;
-      final dispersion = widget.shaderDispersion ?? navTheme.shaderDispersion;
+      final refractionPx =
+          (widget.shaderRefraction ?? navTheme.shaderRefraction) * dpr;
+      final bevelPx = navTheme.shaderBevelWidth * dpr;
+      final blurPx = navTheme.shaderBlurRadius * dpr;
+      final dispersionPx =
+          (widget.shaderDispersion ?? navTheme.shaderDispersion) * dpr;
       final rimIntensity =
           widget.shaderRimIntensity ?? navTheme.shaderRimIntensity;
-      final blurRadius = (effectiveSigma / 19.0 * 0.014).clamp(0.0, 0.03);
+      final physicalRect = Rect.fromLTWH(
+        _globalLogicalRect.left * dpr,
+        _globalLogicalRect.top * dpr,
+        _globalLogicalRect.width * dpr,
+        _globalLogicalRect.height * dpr,
+      );
       final shader = _shader ??= MorphLiquidGlassShader.program!.fragmentShader();
 
       filtered = LayoutBuilder(
@@ -299,17 +332,19 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
           MorphLiquidGlassShader.configureShader(
             shader,
             cornerRatio: cornerRatio,
-            refraction: refraction,
-            dispersion: dispersion,
+            refraction: refractionPx,
+            dispersion: dispersionPx,
             rimIntensity: rimIntensity,
             isRtl: isRtl,
             isDark: isDark,
             useSuperellipse: effectiveUseSuperellipse,
-            blurRadius: blurRadius,
+            blurRadius: blurPx,
+            bevelWidth: bevelPx,
+            widgetRect: physicalRect,
           );
           final filter = MorphLiquidGlassShader.buildFilter(shader: shader);
           // Standalone BackdropFilter (not grouped) so pill and circular orb
-          // each receive their own exact texture size and SDF aspect ratio.
+          // each receive their own exact physical-pixel bounds and SDF aspect.
           return BackdropFilter(
             filter: filter,
             child: decorated,
@@ -331,6 +366,7 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
             : ClipRRect(borderRadius: effectiveRadius, child: filtered));
 
     return DecoratedBox(
+      key: _surfaceKey,
       decoration: effectiveUseSuperellipse
           ? ShapeDecoration(
               shape: RoundedSuperellipseBorder(

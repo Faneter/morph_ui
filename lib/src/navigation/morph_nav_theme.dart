@@ -61,9 +61,11 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
     this.bottomMargin = 10.0,
     this.islandGap = 10.0,
     this.blurSigma = 19.0,
-    this.shaderRefraction = 0.24,
-    this.shaderDispersion = 0.045,
-    this.shaderRimIntensity = 0.45,
+    this.shaderRefraction = 6.0,
+    this.shaderBevelWidth = 12.0,
+    this.shaderBlurRadius = 3.0,
+    this.shaderDispersion = 0.7,
+    this.shaderRimIntensity = 0.44,
     this.indicatorSpring = const SpringDescription(
       mass: 1.0,
       stiffness: 420.0,
@@ -113,18 +115,26 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
   /// Horizontal gap between the pill dock and the circular action orb.
   final double islandGap;
 
-  /// Gaussian blur radius used for [MorphGlassEffect.blur] (and the inner
-  /// frosted pass of [MorphGlassEffect.shader]).
+  /// Gaussian blur radius used for [MorphGlassEffect.blur].
   final double blurSigma;
 
-  /// Inward edge lens refraction strength used by [MorphGlassEffect.shader].
+  /// Maximum inward edge lens displacement (in logical pixels) used by
+  /// [MorphGlassEffect.shader]. The flat optical center stays undistorted.
   final double shaderRefraction;
 
-  /// Subtle RGB chromatic dispersion multiplier used by
+  /// Width (in logical pixels) of the curved optical bevel band along the
+  /// perimeter of [MorphGlassEffect.shader].
+  final double shaderBevelWidth;
+
+  /// Radius (in logical pixels) of the smooth 17-tap disc frost inside
   /// [MorphGlassEffect.shader].
+  final double shaderBlurRadius;
+
+  /// Subtle RGB chromatic dispersion shift (in logical pixels) confined to the
+  /// outer bevel of [MorphGlassEffect.shader].
   final double shaderDispersion;
 
-  /// Directional Fresnel rim highlight intensity used by
+  /// Directional Fresnel rim highlight intensity (`0.0..1.0`) used by
   /// [MorphGlassEffect.shader].
   final double shaderRimIntensity;
 
@@ -170,6 +180,8 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
     double? islandGap,
     double? blurSigma,
     double? shaderRefraction,
+    double? shaderBevelWidth,
+    double? shaderBlurRadius,
     double? shaderDispersion,
     double? shaderRimIntensity,
     SpringDescription? indicatorSpring,
@@ -192,6 +204,8 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
       islandGap: islandGap ?? this.islandGap,
       blurSigma: blurSigma ?? this.blurSigma,
       shaderRefraction: shaderRefraction ?? this.shaderRefraction,
+      shaderBevelWidth: shaderBevelWidth ?? this.shaderBevelWidth,
+      shaderBlurRadius: shaderBlurRadius ?? this.shaderBlurRadius,
       shaderDispersion: shaderDispersion ?? this.shaderDispersion,
       shaderRimIntensity: shaderRimIntensity ?? this.shaderRimIntensity,
       indicatorSpring: indicatorSpring ?? this.indicatorSpring,
@@ -235,6 +249,12 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
       shaderRefraction:
           lerpDouble(shaderRefraction, other.shaderRefraction, t) ??
               shaderRefraction,
+      shaderBevelWidth:
+          lerpDouble(shaderBevelWidth, other.shaderBevelWidth, t) ??
+              shaderBevelWidth,
+      shaderBlurRadius:
+          lerpDouble(shaderBlurRadius, other.shaderBlurRadius, t) ??
+              shaderBlurRadius,
       shaderDispersion:
           lerpDouble(shaderDispersion, other.shaderDispersion, t) ??
               shaderDispersion,
@@ -281,6 +301,8 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
         other.islandGap == islandGap &&
         other.blurSigma == blurSigma &&
         other.shaderRefraction == shaderRefraction &&
+        other.shaderBevelWidth == shaderBevelWidth &&
+        other.shaderBlurRadius == shaderBlurRadius &&
         other.shaderDispersion == shaderDispersion &&
         other.shaderRimIntensity == shaderRimIntensity &&
         other.indicatorSpring.mass == indicatorSpring.mass &&
@@ -306,6 +328,8 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
         islandGap,
         blurSigma,
         shaderRefraction,
+        shaderBevelWidth,
+        shaderBlurRadius,
         shaderDispersion,
         shaderRimIntensity,
         indicatorSpring.mass,
