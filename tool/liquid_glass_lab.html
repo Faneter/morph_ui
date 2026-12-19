@@ -1,0 +1,1077 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>morph_ui · Liquid Glass Optical Lab</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #171b24;
+      --border: #2a3140;
+      --text: #eef1f7;
+      --muted: #94a0b8;
+      --accent: #3b82f6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      display: flex;
+      gap: 24px;
+      padding: 20px;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    .stage-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .phone-frame {
+      position: relative;
+      width: 390px;
+      height: 844px;
+      border-radius: 44px;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.55), 0 0 0 8px #232834, 0 0 0 9px #394155;
+      background: #000;
+    }
+    #glCanvas {
+      width: 390px;
+      height: 844px;
+      display: block;
+    }
+    .stage-caption {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .zoom-wrap {
+      width: 390px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    #zoomCanvas {
+      width: 390px;
+      height: 128px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: #000;
+      display: block;
+    }
+    .controls {
+      width: 360px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .sub {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #0d1016;
+      padding: 3px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      gap: 3px;
+    }
+    .seg button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 8px;
+      border-radius: 7px;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .seg button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+    .seg button.broken.active {
+      background: #dc2626;
+    }
+    .row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .row-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+    .row-head code {
+      color: #93c5fd;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .toggles {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text);
+    }
+    .toggles label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .presets button {
+      border: 1px solid var(--border);
+      background: #10141c;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .presets button:hover {
+      border-color: var(--accent);
+    }
+    pre {
+      margin: 0;
+      padding: 10px 12px;
+      background: #0c0f15;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: #d1e3ff;
+      font: 11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      overflow-x: auto;
+      user-select: all;
+    }
+    .badge-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .err {
+      color: #fca5a5;
+      background: rgba(220,38,38,0.16);
+      border: 1px solid rgba(220,38,38,0.4);
+      padding: 10px;
+      border-radius: 8px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage-wrap">
+    <div class="phone-frame">
+      <canvas id="glCanvas" width="780" height="1688"></canvas>
+    </div>
+    <div class="zoom-wrap">
+      <div class="badge-bar">
+        <span>2.5× 局部放大（底栏与背景文字交界）</span>
+        <span id="statusTag">Physical · Light</span>
+      </div>
+      <canvas id="zoomCanvas" width="780" height="256"></canvas>
+    </div>
+    <div class="stage-caption" id="backendInfo">WebGL2 ready · 390×844 @ 2× DPR</div>
+    <div class="err" id="errBox"></div>
+  </div>
+
+  <div class="controls">
+    <div>
+      <h1>morph_ui · 液态玻璃光学实验室</h1>
+      <p class="sub">实时对比 v0.1.3 扭曲根因与物理像素折射方案</p>
+    </div>
+
+    <div class="seg">
+      <button id="btnBroken" class="broken" type="button">Old v0.1.3 (Broken)</button>
+      <button id="btnNew" class="active" type="button">New Physical Glass</button>
+    </div>
+
+    <div class="seg">
+      <button id="btnLight" class="active" type="button">Light Mode</button>
+      <button id="btnDark" type="button">Dark Mode</button>
+    </div>
+
+    <div class="toggles">
+      <label><input id="chkFullscreen" type="checkbox" checked /> Simulate Full-Screen <code>u_size</code></label>
+      <label><input id="chkSuperellipse" type="checkbox" checked /> Superellipse (n=4)</label>
+      <label><input id="chkShowScrim" type="checkbox" /> Bottom Scrim</label>
+    </div>
+
+    <div class="presets">
+      <button type="button" data-preset="balanced">推荐 · 均衡通透</button>
+      <button type="button" data-preset="crisp">清透 · 强折射</button>
+      <button type="button" data-preset="subtle">克制 · 护眼阅读</button>
+      <button type="button" data-preset="oldBug">复现 v0.1.3 崩溃</button>
+    </div>
+
+    <div class="row">
+      <div class="row-head"><span>Scroll Y（让文字与卡片穿过边缘）</span><code id="valScroll">148 px</code></div>
+      <input id="slScroll" type="range" min="0" max="420" step="1" value="148" />
+    </div>
+
+    <div class="row">
+      <div class="row-head"><span>Refraction（边缘透镜弯折幅度）</span><code id="valRefraction">6.5 px</code></div>
+      <input id="slRefraction" type="range" min="0" max="24" step="0.25" value="6.5" />
+    </div>
+
+    <div class="row">
+      <div class="row-head"><span>Bevel Width（弯曲边缘带宽）</span><code id="valBevel">12.5 px</code></div>
+      <input id="slBevel" type="range" min="4" max="28" step="0.5" value="12.5" />
+    </div>
+
+    <div class="row">
+      <div class="row-head"><span>Frost Blur（17-tap 高斯柔化半径）</span><code id="valBlur">2.4 px</code></div>
+      <input id="slBlur" type="range" min="0" max="8" step="0.2" value="2.4" />
+    </div>
+
+    <div class="row">
+      <div class="row-head"><span>Dispersion（边缘 RGB 微色散）</span><code id="valDispersion">0.8 px</code></div>
+      <input id="slDispersion" type="range" min="0" max="4" step="0.1" value="0.8" />
+    </div>
+
+    <div class="row">
+      <div class="row-head"><span>Rim Intensity（Fresnel 镜面边高光）</span><code id="valRim">0.46</code></div>
+      <input id="slRim" type="range" min="0" max="1" step="0.02" value="0.46" />
+    </div>
+
+    <div class="row">
+      <div class="row-head"><span>Tint Alpha（玻璃表层染色）</span><code id="valTint">0.24</code></div>
+      <input id="slTint" type="range" min="0" max="0.7" step="0.02" value="0.24" />
+    </div>
+
+    <div class="row">
+      <div class="row-head"><span>Dart 导出配置</span><span><code>MorphNavThemeData</code></span></div>
+      <pre id="dartOut"></pre>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const W_LOG = 390;
+  const H_LOG = 844;
+  const DPR = 2;
+  const W = W_LOG * DPR;
+  const H = H_LOG * DPR;
+
+  // Dual floating island layout (matches morph_ui defaults: 60dp dock, 56dp orb, 12dp margin, 10dp gap, 24dp bottom inset)
+  const PILL = { x: 12, y: H_LOG - 34 - 60, w: 300, h: 60, r: 30 };
+  const ORB  = { x: 322, y: H_LOG - 34 - 58, w: 56, h: 56, r: 28 };
+
+  const glCanvas = document.getElementById('glCanvas');
+  const zoomCanvas = document.getElementById('zoomCanvas');
+  const zoomCtx = zoomCanvas.getContext('2d');
+  const errBox = document.getElementById('errBox');
+  const statusTag = document.getElementById('statusTag');
+  const backendInfo = document.getElementById('backendInfo');
+  const dartOut = document.getElementById('dartOut');
+
+  const state = {
+    mode: 'new', // 'new' | 'old'
+    theme: 'light', // 'light' | 'dark'
+    simulateFullScreen: true,
+    superellipse: true,
+    showScrim: false,
+    scrollY: 148,
+    refractionPx: 6.0,
+    bevelPx: 12.0,
+    blurPx: 3.0,
+    dispersionPx: 0.7,
+    rimIntensity: 0.44,
+    tintAlpha: 0.28,
+  };
+
+  const PRESETS = {
+    balanced: {
+      mode: 'new',
+      refractionPx: 6.0,
+      bevelPx: 12.0,
+      blurPx: 3.0,
+      dispersionPx: 0.7,
+      rimIntensity: 0.44,
+      tintAlpha: 0.28,
+    },
+    crisp: {
+      mode: 'new',
+      refractionPx: 9.5,
+      bevelPx: 14.0,
+      blurPx: 1.4,
+      dispersionPx: 1.2,
+      rimIntensity: 0.56,
+      tintAlpha: 0.16,
+    },
+    subtle: {
+      mode: 'new',
+      refractionPx: 4.0,
+      bevelPx: 10.5,
+      blurPx: 3.6,
+      dispersionPx: 0.4,
+      rimIntensity: 0.36,
+      tintAlpha: 0.34,
+    },
+    oldBug: {
+      mode: 'old',
+      simulateFullScreen: true,
+      refractionPx: 6.5,
+      bevelPx: 12.5,
+      blurPx: 2.4,
+      dispersionPx: 0.8,
+      rimIntensity: 0.45,
+      tintAlpha: 0.18,
+    },
+  };
+
+  // Offscreen backdrop canvas (realistic ledger UI)
+  const bgCanvas = document.createElement('canvas');
+  bgCanvas.width = W;
+  bgCanvas.height = H;
+  const bgCtx = bgCanvas.getContext('2d');
+
+  // Offscreen foreground overlay canvas (dock icons/labels + orb plus glyph)
+  const fgCanvas = document.createElement('canvas');
+  fgCanvas.width = W;
+  fgCanvas.height = H;
+  const fgCtx = fgCanvas.getContext('2d');
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+  }
+
+  function renderBackdrop() {
+    const ctx = bgCtx;
+    const isDark = state.theme === 'dark';
+    ctx.save();
+    ctx.scale(DPR, DPR);
+
+    // Background canvas
+    ctx.fillStyle = isDark ? '#0b0c10' : '#f2f2f7';
+    ctx.fillRect(0, 0, W_LOG, H_LOG);
+
+    // Subtle colored ambient mesh to make refraction unmistakable
+    const grad = ctx.createRadialGradient(80, 180, 20, 180, 320, 360);
+    grad.addColorStop(0, isDark ? 'rgba(59,130,246,0.18)' : 'rgba(59,130,246,0.10)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W_LOG, H_LOG);
+
+    const scroll = state.scrollY;
+    ctx.save();
+    ctx.translate(0, -scroll);
+
+    // Hero allowance card
+    const heroGrad = ctx.createLinearGradient(16, 108, 374, 240);
+    heroGrad.addColorStop(0, isDark ? '#1d4ed8' : '#007aff');
+    heroGrad.addColorStop(1, isDark ? '#0f766e' : '#0d9488');
+    roundRectPath(ctx, 16, 108, 358, 132, 22);
+    ctx.fillStyle = heroGrad;
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.font = '600 13px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText('今日可用预算', 34, 140);
+    ctx.fillStyle = '#fff';
+    ctx.font = '700 36px -apple-system, "Segoe UI", sans-serif';
+    ctx.fillText('¥128.50', 34, 184);
+    ctx.fillStyle = 'rgba(255,255,255,0.78)';
+    ctx.font = '500 12.5px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText('本月结余 ¥1,842.00 · 距月末还有 12 天', 34, 214);
+
+    // Two colorful summary pills
+    const cards = [
+      { x: 16, y: 256, w: 173, c1: '#f97316', c2: '#ea580c', title: '餐饮消费', val: '¥642.00' },
+      { x: 201, y: 256, w: 173, c1: '#8b5cf6', c2: '#6d28d9', title: '学习订阅', val: '¥198.00' },
+    ];
+    for (const c of cards) {
+      const g = ctx.createLinearGradient(c.x, c.y, c.x + c.w, c.y + 84);
+      g.addColorStop(0, c.c1);
+      g.addColorStop(1, c.c2);
+      roundRectPath(ctx, c.x, c.y, c.w, 84, 18);
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.font = '600 12.5px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText(c.title, c.x + 16, c.y + 30);
+      ctx.fillStyle = '#fff';
+      ctx.font = '700 22px -apple-system, "Segoe UI", sans-serif';
+      ctx.fillText(c.val, c.x + 16, c.y + 62);
+    }
+
+    // Ledger transaction list (high-contrast crisp lines & text to test optical clarity)
+    const txs = [
+      { badge: '咖', bg: '#f59e0b', title: '瑞幸生椰拿铁', sub: '今日 08:42 · 支付宝', amt: '-¥18.00' },
+      { badge: '地', bg: '#10b981', title: '地铁通勤 2 号线', sub: '今日 08:15 · 交通卡', amt: '-¥6.00' },
+      { badge: '餐', bg: '#ef4444', title: '食堂牛肉拌饭 + 煎蛋', sub: '昨日 12:18 · 校园卡', amt: '-¥24.50' },
+      { badge: '书', bg: '#6366f1', title: 'Flutter 进阶电子书', sub: '昨日 21:04 · Mastercard', amt: '-¥68.00' },
+      { badge: '水', bg: '#06b6d4', title: '便利店矿泉水 × 2', sub: '12/18 16:30 · 微信', amt: '-¥5.00' },
+      { badge: '影', bg: '#ec4899', title: 'IMAX 电影票两张', sub: '12/17 19:20 · 银行卡', amt: '-¥116.00' },
+      { badge: '超', bg: '#84cc16', title: '盒马鲜生蔬菜水果', sub: '12/16 18:10 · 支付宝', amt: '-¥89.40' },
+      { badge: '收', bg: '#0ea5e9', title: '助教津贴入账', sub: '12/15 10:00 · 银行卡', amt: '+¥800.00', pos: true },
+      { badge: '云', bg: '#8b5cf6', title: 'Cloud VPS 月度账单', sub: '12/14 04:00 · USD 5.00', amt: '-¥36.20' },
+      { badge: '餐', bg: '#f97316', title: '夜晚烧烤聚餐 AA', sub: '12/13 22:40 · 微信', amt: '-¥94.00' },
+      { badge: '电', bg: '#eab308', title: '宿舍电费充值', sub: '12/12 14:05 · 校园卡', amt: '-¥50.00' },
+      { badge: '药', bg: '#14b8a6', title: '药店感冒灵颗粒', sub: '12/11 19:50 · 医保', amt: '-¥19.80' },
+    ];
+
+    // Section title
+    ctx.fillStyle = isDark ? '#9ca3af' : '#6b7280';
+    ctx.font = '600 12.5px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText('近期流水（拖拽 Scroll Y 观察文字穿过玻璃边缘）', 20, 368);
+
+    // Striped color calibration strip right between cards to make bending obvious
+    const stripY = 382;
+    const stripColors = ['#ef4444', '#f97316', '#f59e0b', '#10b981', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899'];
+    const sw = 358 / stripColors.length;
+    ctx.save();
+    roundRectPath(ctx, 16, stripY, 358, 12, 6);
+    ctx.clip();
+    stripColors.forEach((col, idx) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(16 + idx * sw, stripY, sw + 0.5, 12);
+    });
+    ctx.restore();
+
+    let y = 408;
+    for (let i = 0; i < txs.length; i++) {
+      const tx = txs[i];
+      roundRectPath(ctx, 16, y, 358, 66, 16);
+      ctx.fillStyle = isDark ? '#1a1c22' : '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.09)' : 'rgba(15,23,42,0.08)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Colorful icon badge
+      roundRectPath(ctx, 28, y + 13, 40, 40, 12);
+      ctx.fillStyle = tx.bg;
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = '700 16px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(tx.badge, 48, y + 39);
+      ctx.textAlign = 'left';
+
+      // Crisp title + subtitle
+      ctx.fillStyle = isDark ? '#f3f4f6' : '#111827';
+      ctx.font = '600 14.5px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText(tx.title, 80, y + 30);
+
+      ctx.fillStyle = isDark ? '#9ca3af' : '#6b7280';
+      ctx.font = '400 11.5px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText(tx.sub, 80, y + 49);
+
+      // Amount
+      ctx.fillStyle = tx.pos ? '#10b981' : (isDark ? '#f9fafb' : '#111827');
+      ctx.font = '700 15px -apple-system, "Segoe UI", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(tx.amt, 358, y + 39);
+      ctx.textAlign = 'left';
+
+      y += 76;
+    }
+
+    // Fine vertical grid lines on bottom margin to clearly show bending geometry
+    ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)';
+    ctx.lineWidth = 1;
+    for (let gx = 20; gx < W_LOG; gx += 24) {
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx, y + 200);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+
+    // Fixed top app bar
+    ctx.fillStyle = isDark ? 'rgba(11,12,16,0.92)' : 'rgba(242,242,247,0.92)';
+    ctx.fillRect(0, 0, W_LOG, 94);
+    ctx.fillStyle = isDark ? '#f9fafb' : '#111827';
+    ctx.font = '600 13px -apple-system, "Segoe UI", sans-serif';
+    ctx.fillText('9:41', 30, 32);
+    ctx.font = '700 22px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText('2026-12 账单看板', 20, 76);
+
+    ctx.restore();
+  }
+
+  function renderForeground() {
+    const ctx = fgCtx;
+    const isDark = state.theme === 'dark';
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.scale(DPR, DPR);
+
+    // Optional bottom scrim (matches MorphFloatingNavBar)
+    if (state.showScrim) {
+      const sc = ctx.createLinearGradient(0, PILL.y - 24, 0, H_LOG);
+      const rgb = isDark ? '11,12,16' : '242,242,247';
+      sc.addColorStop(0, `rgba(${rgb},0.0)`);
+      sc.addColorStop(0.55, `rgba(${rgb},0.10)`);
+      sc.addColorStop(1, `rgba(${rgb},0.26)`);
+      ctx.fillStyle = sc;
+      ctx.fillRect(0, PILL.y - 24, W_LOG, H_LOG - (PILL.y - 24));
+    }
+
+    // Active tab pill inside left dock
+    const itemW = (PILL.w - 8) / 3;
+    const ax = PILL.x + 4;
+    const ay = PILL.y + 4;
+    const ah = PILL.h - 8;
+    const ag = ctx.createLinearGradient(ax, ay, ax, ay + ah);
+    if (isDark) {
+      ag.addColorStop(0, 'rgba(255,255,255,0.24)');
+      ag.addColorStop(1, 'rgba(255,255,255,0.12)');
+    } else {
+      ag.addColorStop(0, 'rgba(255,255,255,0.58)');
+      ag.addColorStop(1, 'rgba(255,255,255,0.34)');
+    }
+    roundRectPath(ctx, ax, ay, itemW, ah, ah / 2);
+    ctx.fillStyle = ag;
+    ctx.fill();
+    ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.24)' : 'rgba(255,255,255,0.88)';
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+
+    // Tab icons + labels
+    const tabs = [
+      { label: '今日看板', active: true, icon: 'grid' },
+      { label: '流水与周期', active: false, icon: 'list' },
+      { label: '预算与专项', active: false, icon: 'pie' },
+    ];
+    tabs.forEach((t, i) => {
+      const cx = PILL.x + 4 + itemW * (i + 0.5);
+      const cy = PILL.y + 22;
+      const col = t.active
+        ? (isDark ? '#0a84ff' : '#007aff')
+        : (isDark ? 'rgba(255,255,255,0.74)' : 'rgba(17,24,39,0.68)');
+      ctx.strokeStyle = col;
+      ctx.fillStyle = col;
+      ctx.lineWidth = 1.9;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (t.icon === 'grid') {
+        roundRectPath(ctx, cx - 8, cy - 8, 16, 16, 3.5);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx - 8, cy - 2.5);
+        ctx.lineTo(cx + 8, cy - 2.5);
+        ctx.stroke();
+        ctx.fillRect(cx - 4.5, cy + 1.5, 4, 4);
+      } else if (t.icon === 'list') {
+        for (const dy of [-5, 0, 5]) {
+          ctx.beginPath();
+          ctx.moveTo(cx - 7.5, cy + dy);
+          ctx.lineTo(cx + 7.5, cy + dy);
+          ctx.stroke();
+        }
+      } else {
+        ctx.beginPath();
+        ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx, cy - 8);
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + 6.5, cy + 4);
+        ctx.stroke();
+      }
+      ctx.font = `${t.active ? 600 : 500} 10.5px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(t.label, cx, PILL.y + 46);
+    });
+
+    // Primary circular action orb plus glyph
+    const ox = ORB.x + ORB.w / 2;
+    const oy = ORB.y + ORB.h / 2;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(ox - 8.5, oy);
+    ctx.lineTo(ox + 8.5, oy);
+    ctx.moveTo(ox, oy - 8.5);
+    ctx.lineTo(ox, oy + 8.5);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // WebGL2 Setup
+  const gl = glCanvas.getContext('webgl2', { antialias: true, premultipliedAlpha: false });
+  if (!gl) {
+    errBox.style.display = 'block';
+    errBox.textContent = 'WebGL2 is not available in this browser context.';
+    backendInfo.textContent = 'WebGL2 unavailable';
+    return;
+  }
+
+  const VS = `#version 300 es
+    in vec2 a_pos;
+    out vec2 v_uv;
+    void main() {
+      v_uv = a_pos * 0.5 + 0.5;
+      gl_Position = vec4(a_pos, 0.0, 1.0);
+    }
+  `;
+
+  // Renders full backdrop + exact morph_ui liquid glass shader on pill & orb
+  const FS = `#version 300 es
+    precision highp float;
+
+    in vec2 v_uv;
+    out vec4 frag_color;
+
+    uniform sampler2D u_bg;
+    uniform sampler2D u_fg;
+    uniform vec2 u_screen;       // physical pixels (780, 1688)
+    uniform vec4 u_pill;         // physical pixels (x, y, w, h)
+    uniform vec4 u_orb;          // physical pixels (x, y, w, h)
+    uniform int u_mode;          // 0 = new physical glass, 1 = old v0.1.3 broken
+    uniform int u_sim_full;      // 1 = simulate full-screen u_size
+    uniform float u_super_n;     // 2.0 or 4.0
+    uniform float u_is_dark;
+    uniform float u_refraction_px;
+    uniform float u_bevel_px;
+    uniform float u_blur_px;
+    uniform float u_dispersion_px;
+    uniform float u_rim_intensity;
+    uniform float u_tint_alpha;
+    uniform float u_dpr;
+
+    vec2 toTexUv(vec2 px) {
+      vec2 uv = px / u_screen;
+      return clamp(uv, vec2(0.001), vec2(0.999));
+    }
+
+    float superSdfPx(vec2 p, vec2 halfSize, float r, float n) {
+      vec2 q = abs(p) - (halfSize - vec2(r));
+      vec2 m = max(q, vec2(0.0));
+      float cd = pow(pow(m.x, n) + pow(m.y, n) + 1e-6, 1.0 / n);
+      return cd + min(max(q.x, q.y), 0.0) - r;
+    }
+
+    // Old v0.1.3 sparse 9-tap sampler
+    vec4 sampleOld9(vec2 uv, vec2 blurUv) {
+      vec4 acc = texture(u_bg, clamp(uv, 0.001, 0.999)) * 0.24;
+      acc += texture(u_bg, clamp(uv + vec2(blurUv.x, 0.0), 0.001, 0.999)) * 0.11;
+      acc += texture(u_bg, clamp(uv - vec2(blurUv.x, 0.0), 0.001, 0.999)) * 0.11;
+      acc += texture(u_bg, clamp(uv + vec2(0.0, blurUv.y), 0.001, 0.999)) * 0.11;
+      acc += texture(u_bg, clamp(uv - vec2(0.0, blurUv.y), 0.001, 0.999)) * 0.11;
+      vec2 d = blurUv * 0.7071;
+      acc += texture(u_bg, clamp(uv + d, 0.001, 0.999)) * 0.08;
+      acc += texture(u_bg, clamp(uv - d, 0.001, 0.999)) * 0.08;
+      acc += texture(u_bg, clamp(uv + vec2(d.x, -d.y), 0.001, 0.999)) * 0.08;
+      acc += texture(u_bg, clamp(uv + vec2(-d.x, d.y), 0.001, 0.999)) * 0.08;
+      return acc;
+    }
+
+    // Smooth 2-ring 17-tap Gaussian disc sampler (physical pixel radius)
+    vec4 sampleSmooth17(vec2 px, float radiusPx) {
+      if (radiusPx <= 0.05) {
+        return texture(u_bg, toTexUv(px));
+      }
+      vec4 acc = texture(u_bg, toTexUv(px)) * 0.16;
+      float r1 = radiusPx * 0.50;
+      float r2 = radiusPx;
+      // Inner ring (8 taps, sum = 0.44)
+      for (int i = 0; i < 8; i++) {
+        float a = float(i) * 0.78539816; // pi/4
+        acc += texture(u_bg, toTexUv(px + vec2(cos(a), sin(a)) * r1)) * 0.055;
+      }
+      // Outer ring rotated by 22.5 deg (8 taps, sum = 0.40)
+      for (int i = 0; i < 8; i++) {
+        float a = float(i) * 0.78539816 + 0.39269908;
+        acc += texture(u_bg, toTexUv(px + vec2(cos(a), sin(a)) * r2)) * 0.050;
+      }
+      return acc;
+    }
+
+    vec3 shadeGlass(vec2 fragPx, vec4 rect, float rPx, float n, bool isOrb) {
+      vec2 halfSize = rect.zw * 0.5;
+      vec2 center = rect.xy + halfSize;
+      vec2 p = fragPx - center;
+      float sd = superSdfPx(p, halfSize, rPx, n);
+
+      if (u_mode == 1) {
+        // Exact v0.1.3 broken shader math
+        vec2 safeSize = u_sim_full == 1 ? u_screen : rect.zw;
+        vec2 layoutUv = u_sim_full == 1 ? (fragPx / u_screen) : ((fragPx - rect.xy) / rect.zw);
+        float minSide = max(min(safeSize.x, safeSize.y), 1.0);
+        vec2 aspect = safeSize / minSide;
+        vec2 h2 = aspect * 0.5;
+        vec2 p2 = (layoutUv - 0.5) * aspect;
+        float r2 = u_sim_full == 1 ? (rPx / minSide) : 0.5;
+        float sd2 = superSdfPx(p2, h2, clamp(r2, 0.0, 0.5), n);
+        float eps = 0.004;
+        float gx = superSdfPx(p2 + vec2(eps, 0.0), h2, clamp(r2, 0.0, 0.5), n)
+                 - superSdfPx(p2 - vec2(eps, 0.0), h2, clamp(r2, 0.0, 0.5), n);
+        float gy = superSdfPx(p2 + vec2(0.0, eps), h2, clamp(r2, 0.0, 0.5), n)
+                 - superSdfPx(p2 - vec2(0.0, eps), h2, clamp(r2, 0.0, 0.5), n);
+        vec2 g2 = vec2(gx, gy);
+        vec2 norm2 = g2 / max(length(g2), 1e-5);
+        float edge2 = 1.0 - smoothstep(0.0, 0.34, max(-sd2, 0.0));
+        vec2 off2 = -norm2 * pow(edge2, 1.75) * 0.24 / aspect;
+        vec2 blurUv2 = vec2(0.014) / aspect;
+        vec2 sampleBase = u_sim_full == 1 ? (layoutUv + off2) : ((rect.xy / u_screen) + (layoutUv + off2) * (rect.zw / u_screen));
+        vec4 sG = sampleOld9(sampleBase, blurUv2);
+        vec2 offR = u_sim_full == 1 ? (layoutUv + off2 * 1.045) : ((rect.xy / u_screen) + (layoutUv + off2 * 1.045) * (rect.zw / u_screen));
+        vec2 offB = u_sim_full == 1 ? (layoutUv + off2 * 0.955) : ((rect.xy / u_screen) + (layoutUv + off2 * 0.955) * (rect.zw / u_screen));
+        float sR = texture(u_bg, clamp(offR, 0.001, 0.999)).r;
+        float sB = texture(u_bg, clamp(offB, 0.001, 0.999)).b;
+        vec3 col = mix(sG.rgb, vec3(sR, sG.g, sB), clamp(edge2 * 1.15, 0.0, 1.0));
+        float rim = pow(edge2, 2.8) * 0.45;
+        col = clamp(col + vec3(rim), 0.0, 1.0);
+        vec3 tint = u_is_dark > 0.5 ? vec3(0.14, 0.14, 0.16) : vec3(1.0);
+        return mix(col, tint, 0.18);
+      }
+
+      // === NEW PHYSICAL LIQUID GLASS ===
+      // Outward SDF normal in physical pixels
+      const float eps = 1.0;
+      float gx = superSdfPx(p + vec2(eps, 0.0), halfSize, rPx, n)
+               - superSdfPx(p - vec2(eps, 0.0), halfSize, rPx, n);
+      float gy = superSdfPx(p + vec2(0.0, eps), halfSize, rPx, n)
+               - superSdfPx(p - vec2(0.0, eps), halfSize, rPx, n);
+      vec2 grad = vec2(gx, gy);
+      vec2 normal = grad / max(length(grad), 1e-5);
+
+      // Strictly confined optical bevel: center stays calm & distortion-free!
+      float distFromEdge = max(-sd, 0.0);
+      float t = 1.0 - clamp(distFromEdge / max(u_bevel_px, 1.0), 0.0, 1.0);
+      // Smooth convex dome profile (0 slope in center, steep bend right near lip)
+      float bendProfile = t * t * t;
+      vec2 refractOffsetPx = -normal * bendProfile * u_refraction_px;
+
+      // Smooth 17-tap Gaussian disc frost
+      vec4 frosted = sampleSmooth17(fragPx + refractOffsetPx, u_blur_px);
+      vec3 col = frosted.rgb;
+
+      // Very subtle RGB chromatic dispersion strictly on outer rim bevel
+      if (u_dispersion_px > 0.01 && t > 0.01) {
+        vec2 dispDir = -normal * (t * t) * u_dispersion_px;
+        float rCh = sampleSmooth17(fragPx + refractOffsetPx + dispDir, u_blur_px * 0.65).r;
+        float bCh = sampleSmooth17(fragPx + refractOffsetPx - dispDir, u_blur_px * 0.65).b;
+        col = vec3(rCh, col.g, bCh);
+      }
+
+      // Crisp specular Fresnel rim catchlight (top-left primary + bottom-right bounce)
+      vec2 lightDir = normalize(vec2(-0.65, -0.76));
+      float keyLight = max(dot(normal, lightDir), 0.0);
+      float bounceLight = max(dot(normal, -lightDir), 0.0) * 0.55;
+      float outerLip = smoothstep(0.55, 1.0, t);
+      float innerGlow = pow(t, 3.0) * 0.16;
+      float spec = (outerLip * (0.25 + 0.75 * (keyLight + bounceLight)) + innerGlow)
+                 * u_rim_intensity
+                 * mix(1.0, 0.72, u_is_dark);
+
+      // Gentle glass tint (primary orb gets blue CTA glass fill)
+      vec3 tintColor;
+      float tintA;
+      if (isOrb) {
+        tintColor = u_is_dark > 0.5 ? vec3(0.04, 0.52, 1.0) : vec3(0.0, 0.48, 1.0);
+        tintA = 0.78;
+      } else {
+        float vertical = clamp((fragPx.y - rect.y) / rect.w, 0.0, 1.0);
+        tintColor = u_is_dark > 0.5
+          ? mix(vec3(0.18, 0.18, 0.20), vec3(0.10, 0.10, 0.12), vertical)
+          : vec3(1.0);
+        tintA = u_tint_alpha * mix(1.15, 0.78, vertical);
+      }
+      col = mix(col, tintColor, clamp(tintA, 0.0, 0.92));
+
+      // Subtle hairline bright edge border (1 physical px)
+      float borderMask = 1.0 - smoothstep(0.0, 1.6, abs(sd + 0.8));
+      vec3 borderCol = u_is_dark > 0.5 ? vec3(1.0) : vec3(1.0);
+      float borderAlpha = mix(u_is_dark > 0.5 ? 0.22 : 0.70, u_is_dark > 0.5 ? 0.46 : 0.95, keyLight + bounceLight);
+
+      col = clamp(col + vec3(spec) * (isOrb ? 0.65 : 1.0), 0.0, 1.0);
+      col = mix(col, borderCol, borderMask * borderAlpha);
+      return col;
+    }
+
+    float shapeShadow(vec2 fragPx, vec4 rect, float rPx, float n) {
+      vec2 halfSize = rect.zw * 0.5;
+      vec2 center = rect.xy + halfSize + vec2(0.0, 8.0 * u_dpr);
+      float sd = superSdfPx(fragPx - center, halfSize, rPx, n);
+      float blur = 20.0 * u_dpr;
+      return (1.0 - smoothstep(-blur * 0.15, blur, sd)) * (u_is_dark > 0.5 ? 0.45 : 0.14);
+    }
+
+    void main() {
+      // Top-down logical pixel coordinates matching Canvas2D & Flutter
+      vec2 fragPx = vec2(v_uv.x * u_screen.x, (1.0 - v_uv.y) * u_screen.y);
+      vec3 col = texture(u_bg, toTexUv(fragPx)).rgb;
+
+      // Soft drop shadows behind pill and orb
+      float pSh = shapeShadow(fragPx, u_pill, u_pill.w * 0.5, u_super_n);
+      float oSh = shapeShadow(fragPx, u_orb, u_orb.w * 0.5, 2.0);
+      col *= (1.0 - pSh * 0.9);
+      col = mix(col, u_is_dark > 0.5 ? vec3(0.0, 0.2, 0.5) : vec3(0.0, 0.35, 0.85), oSh * 0.55);
+
+      // Pill island
+      float sdPill = superSdfPx(
+        fragPx - (u_pill.xy + u_pill.zw * 0.5),
+        u_pill.zw * 0.5,
+        u_pill.w * 0.5,
+        u_super_n
+      );
+      if (sdPill < 1.2) {
+        vec3 pillCol = shadeGlass(fragPx, u_pill, u_pill.w * 0.5, u_super_n, false);
+        float a = 1.0 - smoothstep(-0.8, 0.8, sdPill);
+        col = mix(col, pillCol, a);
+      }
+
+      // Orb island
+      float sdOrb = superSdfPx(
+        fragPx - (u_orb.xy + u_orb.zw * 0.5),
+        u_orb.zw * 0.5,
+        u_orb.w * 0.5,
+        2.0
+      );
+      if (sdOrb < 1.2) {
+        vec3 orbCol = shadeGlass(fragPx, u_orb, u_orb.w * 0.5, 2.0, true);
+        float a = 1.0 - smoothstep(-0.8, 0.8, sdOrb);
+        col = mix(col, orbCol, a);
+      }
+
+      // Composite crisp foreground dock icons & labels
+      vec4 fg = texture(u_fg, toTexUv(fragPx));
+      col = mix(col, fg.rgb, fg.a);
+
+      frag_color = vec4(col, 1.0);
+    }
+  `;
+
+  function compile(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      throw new Error(gl.getShaderInfoLog(sh) || 'Shader compile failed');
+    }
+    return sh;
+  }
+
+  let prog;
+  try {
+    prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(prog) || 'Program link failed');
+    }
+  } catch (e) {
+    errBox.style.display = 'block';
+    errBox.textContent = e.message;
+    return;
+  }
+
+  const quad = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const posLoc = gl.getAttribLocation(prog, 'a_pos');
+  gl.enableVertexAttribArray(posLoc);
+  gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+  function makeTex() {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tex;
+  }
+
+  const bgTex = makeTex();
+  const fgTex = makeTex();
+
+  const u = (name) => gl.getUniformLocation(prog, name);
+  const uniforms = {
+    bg: u('u_bg'),
+    fg: u('u_fg'),
+    screen: u('u_screen'),
+    pill: u('u_pill'),
+    orb: u('u_orb'),
+    mode: u('u_mode'),
+    simFull: u('u_sim_full'),
+    superN: u('u_super_n'),
+    isDark: u('u_is_dark'),
+    refractionPx: u('u_refraction_px'),
+    bevelPx: u('u_bevel_px'),
+    blurPx: u('u_blur_px'),
+    dispersionPx: u('u_dispersion_px'),
+    rimIntensity: u('u_rim_intensity'),
+    tintAlpha: u('u_tint_alpha'),
+    dpr: u('u_dpr'),
+  };
+
+  function uploadCanvas(unit, tex, canvas) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+  }
+
+  function updateDartSnippet() {
+    const fmt = (v, d = 2) => Number(v).toFixed(d);
+    dartOut.textContent =
+`MorphNavThemeData(
+  style: MorphUiStyle.cupertino,
+  glassEffect: MorphGlassEffect.shader,
+  useSuperellipse: ${state.superellipse},
+  shaderRefraction: ${fmt(state.refractionPx)}, // logical px
+  shaderBevelWidth: ${fmt(state.bevelPx)}, // logical px
+  shaderBlurRadius: ${fmt(state.blurPx)}, // logical px
+  shaderDispersion: ${fmt(state.dispersionPx)}, // logical px
+  shaderRimIntensity: ${fmt(state.rimIntensity)},
+)`;
+  }
+
+  function syncUi() {
+    document.getElementById('btnBroken').classList.toggle('active', state.mode === 'old');
+    document.getElementById('btnNew').classList.toggle('active', state.mode === 'new');
+    document.getElementById('btnLight').classList.toggle('active', state.theme === 'light');
+    document.getElementById('btnDark').classList.toggle('active', state.theme === 'dark');
+    document.getElementById('chkFullscreen').checked = state.simulateFullScreen;
+    document.getElementById('chkSuperellipse').checked = state.superellipse;
+    document.getElementById('chkShowScrim').checked = state.showScrim;
+
+    document.getElementById('slScroll').value = state.scrollY;
+    document.getElementById('slRefraction').value = state.refractionPx;
+    document.getElementById('slBevel').value = state.bevelPx;
+    document.getElementById('slBlur').value = state.blurPx;
+    document.getElementById('slDispersion').value = state.dispersionPx;
+    document.getElementById('slRim').value = state.rimIntensity;
+    document.getElementById('slTint').value = state.tintAlpha;
+
+    document.getElementById('valScroll').textContent = `${state.scrollY} px`;
+    document.getElementById('valRefraction').textContent = `${Number(state.refractionPx).toFixed(2)} px`;
+    document.getElementById('valBevel').textContent = `${Number(state.bevelPx).toFixed(1)} px`;
+    document.getElementById('valBlur').textContent = `${Number(state.blurPx).toFixed(1)} px`;
+    document.getElementById('valDispersion').textContent = `${Number(state.dispersionPx).toFixed(1)} px`;
+    document.getElementById('valRim').textContent = `${Number(state.rimIntensity).toFixed(2)}`;
+    document.getElementById('valTint').textContent = `${Number(state.tintAlpha).toFixed(2)}`;
+
+    const modeLabel = state.mode === 'old' ? 'Old v0.1.3 (Broken)' : 'Physical Glass';
+    const themeLabel = state.theme === 'dark' ? 'Dark' : 'Light';
+    statusTag.textContent = `${modeLabel} · ${themeLabel}`;
+    updateDartSnippet();
+  }
+
+  function render() {
+    renderBackdrop();
+    renderForeground();
+
+    gl.viewport(0, 0, W, H);
+    gl.useProgram(prog);
+    uploadCanvas(0, bgTex, bgCanvas);
+    uploadCanvas(1, fgTex, fgCanvas);
+
+    gl.uniform1i(uniforms.bg, 0);
+    gl.uniform1i(uniforms.fg, 1);
+    gl.uniform2f(uniforms.screen, W, H);
+    gl.uniform4f(uniforms.pill, PILL.x * DPR, PILL.y * DPR, PILL.w * DPR, PILL.h * DPR);
+    gl.uniform4f(uniforms.orb, ORB.x * DPR, ORB.y * DPR, ORB.w * DPR, ORB.h * DPR);
+    gl.uniform1i(uniforms.mode, state.mode === 'old' ? 1 : 0);
+    gl.uniform1i(uniforms.simFull, state.simulateFullScreen ? 1 : 0);
+    gl.uniform1f(uniforms.superN, state.superellipse ? 4.0 : 2.0);
+    gl.uniform1f(uniforms.isDark, state.theme === 'dark' ? 1.0 : 0.0);
+    gl.uniform1f(uniforms.refractionPx, state.refractionPx * DPR);
+    gl.uniform1f(uniforms.bevelPx, state.bevelPx * DPR);
+    gl.uniform1f(uniforms.blurPx, state.blurPx * DPR);
+    gl.uniform1f(uniforms.dispersionPx, state.dispersionPx * DPR);
+    gl.uniform1f(uniforms.rimIntensity, state.rimIntensity);
+    gl.uniform1f(uniforms.tintAlpha, state.tintAlpha);
+    gl.uniform1f(uniforms.dpr, DPR);
+
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    // 2.5× zoom crop around dock area
+    zoomCtx.imageSmoothingEnabled = false;
+    zoomCtx.clearRect(0, 0, zoomCanvas.width, zoomCanvas.height);
+    const srcY = (PILL.y - 18) * DPR;
+    const srcH = 100 * DPR;
+    zoomCtx.drawImage(glCanvas, 0, srcY, W, srcH, 0, 0, zoomCanvas.width, zoomCanvas.height);
+
+    syncUi();
+  }
+
+  // Bind controls
+  document.getElementById('btnBroken').onclick = () => { state.mode = 'old'; render(); };
+  document.getElementById('btnNew').onclick = () => { state.mode = 'new'; render(); };
+  document.getElementById('btnLight').onclick = () => {
+    state.theme = 'light';
+    if (state.mode === 'new' && state.tintAlpha === 0.36) state.tintAlpha = 0.28;
+    render();
+  };
+  document.getElementById('btnDark').onclick = () => {
+    state.theme = 'dark';
+    if (state.mode === 'new' && state.tintAlpha === 0.28) state.tintAlpha = 0.36;
+    render();
+  };
+  document.getElementById('chkFullscreen').onchange = (e) => { state.simulateFullScreen = e.target.checked; render(); };
+  document.getElementById('chkSuperellipse').onchange = (e) => { state.superellipse = e.target.checked; render(); };
+  document.getElementById('chkShowScrim').onchange = (e) => { state.showScrim = e.target.checked; render(); };
+
+  const bindRange = (id, key) => {
+    document.getElementById(id).oninput = (e) => {
+      state[key] = parseFloat(e.target.value);
+      render();
+    };
+  };
+  bindRange('slScroll', 'scrollY');
+  bindRange('slRefraction', 'refractionPx');
+  bindRange('slBevel', 'bevelPx');
+  bindRange('slBlur', 'blurPx');
+  bindRange('slDispersion', 'dispersionPx');
+  bindRange('slRim', 'rimIntensity');
+  bindRange('slTint', 'tintAlpha');
+
+  document.querySelectorAll('[data-preset]').forEach((btn) => {
+    btn.onclick = () => {
+      Object.assign(state, PRESETS[btn.dataset.preset]);
+      render();
+    };
+  });
+
+  // Programmatic helper for inspection
+  window.__lab = {
+    getState: () => ({ ...state }),
+    setState: (patch) => { Object.assign(state, patch); render(); return { ...state }; },
+    preset: (name) => { Object.assign(state, PRESETS[name]); render(); return { ...state }; },
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>
