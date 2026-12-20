@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>morph_ui · Liquid Glass Optical Lab</title>
+  <title>morph_ui · Liquid Glass & Gaussian Blur Lab</title>
   <style>
     :root {
       --bg: #0f1117;
@@ -12,6 +12,7 @@
       --text: #eef1f7;
       --muted: #94a0b8;
       --accent: #3b82f6;
+      --danger: #dc2626;
     }
     * { box-sizing: border-box; }
     body {
@@ -66,14 +67,14 @@
       display: block;
     }
     .controls {
-      width: 360px;
+      width: 378px;
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 16px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
     }
     h1 {
       margin: 0;
@@ -98,9 +99,10 @@
       border: 0;
       background: transparent;
       color: var(--muted);
-      padding: 7px 8px;
+      padding: 7px 6px;
       border-radius: 7px;
       font: inherit;
+      font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
     }
@@ -109,12 +111,15 @@
       color: #fff;
     }
     .seg button.broken.active {
-      background: #dc2626;
+      background: var(--danger);
     }
     .row {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3px;
+    }
+    .row.dimmed {
+      opacity: 0.42;
     }
     .row-head {
       display: flex;
@@ -128,19 +133,6 @@
     input[type="range"] {
       width: 100%;
       accent-color: var(--accent);
-      cursor: pointer;
-    }
-    .toggles {
-      display: flex;
-      gap: 14px;
-      flex-wrap: wrap;
-      font-size: 12px;
-      color: var(--text);
-    }
-    .toggles label {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
       cursor: pointer;
     }
     .presets {
@@ -160,6 +152,15 @@
     .presets button:hover {
       border-color: var(--accent);
     }
+    .note {
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: #cbd5e1;
+      background: #10141d;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
     pre {
       margin: 0;
       padding: 10px 12px;
@@ -167,7 +168,7 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       color: #d1e3ff;
-      font: 11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font: 11px/1.42 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       overflow-x: auto;
       user-select: all;
     }
@@ -175,8 +176,13 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 11.5px;
+      gap: 8px;
+      font-size: 11px;
       color: var(--muted);
+    }
+    #statusTag {
+      white-space: nowrap;
+      color: #bfdbfe;
     }
     .err {
       color: #fca5a5;
@@ -195,8 +201,8 @@
     </div>
     <div class="zoom-wrap">
       <div class="badge-bar">
-        <span>2.5× 局部放大（底栏与背景文字交界）</span>
-        <span id="statusTag">Physical · Light</span>
+        <span>2.5× 局部放大（边缘/内层选中/蓝球）</span>
+        <span id="statusTag">New Shader · Flat · Light</span>
       </div>
       <canvas id="zoomCanvas" width="780" height="256"></canvas>
     </div>
@@ -206,13 +212,20 @@
 
   <div class="controls">
     <div>
-      <h1>morph_ui · 液态玻璃光学实验室</h1>
-      <p class="sub">实时对比 v0.1.3 扭曲根因与物理像素折射方案</p>
+      <h1>morph_ui · 液态玻璃 & 高斯模糊实验室</h1>
+      <p class="sub">四模式同台对比：Shader 折射 & Gaussian Blur 毛玻璃</p>
     </div>
 
     <div class="seg">
-      <button id="btnBroken" class="broken" type="button">Old v0.1.3 (Broken)</button>
-      <button id="btnNew" class="active" type="button">New Physical Glass</button>
+      <button id="btnOldShader" class="broken" type="button">Old Shader (v0.1.4)</button>
+      <button id="btnNewShader" class="active" type="button">New Shader (Refined)</button>
+      <button id="btnOldBlur" class="broken" type="button">Old Blur (v0.1.4)</button>
+      <button id="btnNewBlur" type="button">New Blur (Refined)</button>
+    </div>
+
+    <div class="seg">
+      <button id="btnFlat" class="active" type="button">Flat Canvas (#F0F2F8)</button>
+      <button id="btnCards" type="button">Ledger Cards</button>
     </div>
 
     <div class="seg">
@@ -220,52 +233,53 @@
       <button id="btnDark" type="button">Dark Mode</button>
     </div>
 
-    <div class="toggles">
-      <label><input id="chkFullscreen" type="checkbox" checked /> Simulate Full-Screen <code>u_size</code></label>
-      <label><input id="chkSuperellipse" type="checkbox" checked /> Superellipse (n=4)</label>
-      <label><input id="chkShowScrim" type="checkbox" /> Bottom Scrim</label>
-    </div>
+    <div class="note" id="modeNote"></div>
 
     <div class="presets">
-      <button type="button" data-preset="balanced">推荐 · 均衡通透</button>
-      <button type="button" data-preset="crisp">清透 · 强折射</button>
-      <button type="button" data-preset="subtle">克制 · 护眼阅读</button>
-      <button type="button" data-preset="oldBug">复现 v0.1.3 崩溃</button>
+      <button type="button" data-preset="shaderBalanced">Shader 推荐</button>
+      <button type="button" data-preset="blurBalanced">Blur 推荐</button>
+      <button type="button" data-preset="blurSoft">Blur 柔透</button>
+      <button type="button" data-preset="oldBlurBug">复现 Old Blur</button>
     </div>
 
     <div class="row">
-      <div class="row-head"><span>Scroll Y（让文字与卡片穿过边缘）</span><code id="valScroll">148 px</code></div>
+      <div class="row-head"><span>Scroll Y（Ledger Cards 场景）</span><code id="valScroll">148 px</code></div>
       <input id="slScroll" type="range" min="0" max="420" step="1" value="148" />
     </div>
 
-    <div class="row">
-      <div class="row-head"><span>Refraction（边缘透镜弯折幅度）</span><code id="valRefraction">6.5 px</code></div>
-      <input id="slRefraction" type="range" min="0" max="24" step="0.25" value="6.5" />
+    <div class="row" id="rowBlurSigma">
+      <div class="row-head"><span>Blur Sigma（高斯模糊半径，Blur 模式）</span><code id="valBlurSigma">15.0 px</code></div>
+      <input id="slBlurSigma" type="range" min="6" max="24" step="0.5" value="15.0" />
+    </div>
+
+    <div class="row shader-only">
+      <div class="row-head"><span>Refraction（边缘透镜弯折幅度）</span><code id="valRefraction">6.00 px</code></div>
+      <input id="slRefraction" type="range" min="0" max="16" step="0.25" value="6.0" />
+    </div>
+
+    <div class="row shader-only">
+      <div class="row-head"><span>Bevel Width（弯曲边缘带宽）</span><code id="valBevel">12.0 px</code></div>
+      <input id="slBevel" type="range" min="4" max="24" step="0.5" value="12.0" />
+    </div>
+
+    <div class="row shader-only">
+      <div class="row-head"><span>Frost Blur（17-tap 柔化半径）</span><code id="valBlur">3.0 px</code></div>
+      <input id="slBlur" type="range" min="0" max="8" step="0.2" value="3.0" />
+    </div>
+
+    <div class="row shader-only">
+      <div class="row-head"><span>Dispersion（边缘 RGB 微色散）</span><code id="valDispersion">0.7 px</code></div>
+      <input id="slDispersion" type="range" min="0" max="3" step="0.1" value="0.7" />
+    </div>
+
+    <div class="row shader-only">
+      <div class="row-head"><span>Rim Intensity（柔和 Fresnel 高光）</span><code id="valRim">0.42</code></div>
+      <input id="slRim" type="range" min="0" max="1" step="0.02" value="0.42" />
     </div>
 
     <div class="row">
-      <div class="row-head"><span>Bevel Width（弯曲边缘带宽）</span><code id="valBevel">12.5 px</code></div>
-      <input id="slBevel" type="range" min="4" max="28" step="0.5" value="12.5" />
-    </div>
-
-    <div class="row">
-      <div class="row-head"><span>Frost Blur（17-tap 高斯柔化半径）</span><code id="valBlur">2.4 px</code></div>
-      <input id="slBlur" type="range" min="0" max="8" step="0.2" value="2.4" />
-    </div>
-
-    <div class="row">
-      <div class="row-head"><span>Dispersion（边缘 RGB 微色散）</span><code id="valDispersion">0.8 px</code></div>
-      <input id="slDispersion" type="range" min="0" max="4" step="0.1" value="0.8" />
-    </div>
-
-    <div class="row">
-      <div class="row-head"><span>Rim Intensity（Fresnel 镜面边高光）</span><code id="valRim">0.46</code></div>
-      <input id="slRim" type="range" min="0" max="1" step="0.02" value="0.46" />
-    </div>
-
-    <div class="row">
-      <div class="row-head"><span>Tint Alpha（玻璃表层染色）</span><code id="valTint">0.24</code></div>
-      <input id="slTint" type="range" min="0" max="0.7" step="0.02" value="0.24" />
+      <div class="row-head"><span>Tint Alpha（玻璃表层染色）</span><code id="valTint">0.26</code></div>
+      <input id="slTint" type="range" min="0" max="0.8" step="0.02" value="0.26" />
     </div>
 
     <div class="row">
@@ -282,7 +296,6 @@
   const W = W_LOG * DPR;
   const H = H_LOG * DPR;
 
-  // Dual floating island layout (matches morph_ui defaults: 60dp dock, 56dp orb, 12dp margin, 10dp gap, 24dp bottom inset)
   const PILL = { x: 12, y: H_LOG - 34 - 60, w: 300, h: 60, r: 30 };
   const ORB  = { x: 322, y: H_LOG - 34 - 58, w: 56, h: 56, r: 28 };
 
@@ -292,70 +305,64 @@
   const errBox = document.getElementById('errBox');
   const statusTag = document.getElementById('statusTag');
   const backendInfo = document.getElementById('backendInfo');
+  const modeNote = document.getElementById('modeNote');
   const dartOut = document.getElementById('dartOut');
 
+  // Modes: 'newShader' | 'oldShader' | 'newBlur' | 'oldBlur'
   const state = {
-    mode: 'new', // 'new' | 'old'
-    theme: 'light', // 'light' | 'dark'
-    simulateFullScreen: true,
-    superellipse: true,
-    showScrim: false,
+    mode: 'newShader',
+    scene: 'flat',
+    theme: 'light',
     scrollY: 148,
+    blurSigma: 15.0,
     refractionPx: 6.0,
     bevelPx: 12.0,
     blurPx: 3.0,
     dispersionPx: 0.7,
-    rimIntensity: 0.44,
-    tintAlpha: 0.28,
+    rimIntensity: 0.42,
+    tintAlpha: 0.26,
   };
 
   const PRESETS = {
-    balanced: {
-      mode: 'new',
+    shaderBalanced: {
+      mode: 'newShader',
       refractionPx: 6.0,
       bevelPx: 12.0,
       blurPx: 3.0,
       dispersionPx: 0.7,
-      rimIntensity: 0.44,
-      tintAlpha: 0.28,
+      rimIntensity: 0.42,
+      tintAlpha: 0.26,
     },
-    crisp: {
-      mode: 'new',
-      refractionPx: 9.5,
-      bevelPx: 14.0,
-      blurPx: 1.4,
-      dispersionPx: 1.2,
-      rimIntensity: 0.56,
-      tintAlpha: 0.16,
+    blurBalanced: {
+      mode: 'newBlur',
+      blurSigma: 15.0,
+      tintAlpha: 0.45,
     },
-    subtle: {
-      mode: 'new',
-      refractionPx: 4.0,
-      bevelPx: 10.5,
-      blurPx: 3.6,
-      dispersionPx: 0.4,
-      rimIntensity: 0.36,
+    blurSoft: {
+      mode: 'newBlur',
+      blurSigma: 12.0,
       tintAlpha: 0.34,
     },
-    oldBug: {
-      mode: 'old',
-      simulateFullScreen: true,
-      refractionPx: 6.5,
-      bevelPx: 12.5,
-      blurPx: 2.4,
-      dispersionPx: 0.8,
-      rimIntensity: 0.45,
-      tintAlpha: 0.18,
+    oldBlurBug: {
+      mode: 'oldBlur',
+      scene: 'cards',
+      theme: 'light',
+      blurSigma: 19.0,
+      tintAlpha: 0.66,
     },
   };
 
-  // Offscreen backdrop canvas (realistic ledger UI)
   const bgCanvas = document.createElement('canvas');
   bgCanvas.width = W;
   bgCanvas.height = H;
   const bgCtx = bgCanvas.getContext('2d');
 
-  // Offscreen foreground overlay canvas (dock icons/labels + orb plus glyph)
+  // Pre-blurred backdrop canvas using real Canvas2D Gaussian blur (mirrors ImageFilter.blur)
+  const blurBgCanvas = document.createElement('canvas');
+  blurBgCanvas.width = W;
+  blurBgCanvas.height = H;
+  const blurBgCtx = blurBgCanvas.getContext('2d');
+
   const fgCanvas = document.createElement('canvas');
   fgCanvas.width = W;
   fgCanvas.height = H;
@@ -366,219 +373,313 @@
     ctx.roundRect(x, y, w, h, r);
   }
 
+  function squirclePath(ctx, x, y, w, h, r) {
+    const k = 0.72;
+    const right = x + w;
+    const bottom = y + h;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(right - r, y);
+    ctx.bezierCurveTo(right - r * (1 - k), y, right, y + r * (1 - k), right, y + r);
+    ctx.lineTo(right, bottom - r);
+    ctx.bezierCurveTo(right, bottom - r * (1 - k), right - r * (1 - k), bottom, right - r, bottom);
+    ctx.lineTo(x + r, bottom);
+    ctx.bezierCurveTo(x + r * (1 - k), bottom, x, bottom - r * (1 - k), x, bottom - r);
+    ctx.lineTo(x, y + r);
+    ctx.bezierCurveTo(x, y + r * (1 - k), x + r * (1 - k), y, x + r, y);
+    ctx.closePath();
+  }
+
   function renderBackdrop() {
     const ctx = bgCtx;
     const isDark = state.theme === 'dark';
     ctx.save();
     ctx.scale(DPR, DPR);
 
-    // Background canvas
-    ctx.fillStyle = isDark ? '#0b0c10' : '#f2f2f7';
+    ctx.fillStyle = isDark ? '#0b0c10' : '#f0f2f8';
     ctx.fillRect(0, 0, W_LOG, H_LOG);
 
-    // Subtle colored ambient mesh to make refraction unmistakable
-    const grad = ctx.createRadialGradient(80, 180, 20, 180, 320, 360);
-    grad.addColorStop(0, isDark ? 'rgba(59,130,246,0.18)' : 'rgba(59,130,246,0.10)');
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W_LOG, H_LOG);
+    if (state.scene === 'flat') {
+      ctx.fillStyle = isDark ? 'rgba(255,255,255,0.45)' : 'rgba(15,23,42,0.40)';
+      ctx.font = '600 13px -apple-system, "Segoe UI", sans-serif';
+      ctx.fillText('9:41', 30, 32);
+      ctx.font = '700 20px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = isDark ? 'rgba(255,255,255,0.86)' : 'rgba(15,23,42,0.82)';
+      ctx.fillText('纯色空白背景压力测试', 20, 76);
+      ctx.font = '400 13px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = isDark ? 'rgba(255,255,255,0.46)' : 'rgba(15,23,42,0.46)';
+      ctx.fillText('模拟真实账本页底部留白（#F0F2F8）— 最容易暴露边框与阴影缺陷', 20, 102);
 
-    const scroll = state.scrollY;
-    ctx.save();
-    ctx.translate(0, -scroll);
-
-    // Hero allowance card
-    const heroGrad = ctx.createLinearGradient(16, 108, 374, 240);
-    heroGrad.addColorStop(0, isDark ? '#1d4ed8' : '#007aff');
-    heroGrad.addColorStop(1, isDark ? '#0f766e' : '#0d9488');
-    roundRectPath(ctx, 16, 108, 358, 132, 22);
-    ctx.fillStyle = heroGrad;
-    ctx.fill();
-
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.font = '600 13px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('今日可用预算', 34, 140);
-    ctx.fillStyle = '#fff';
-    ctx.font = '700 36px -apple-system, "Segoe UI", sans-serif';
-    ctx.fillText('¥128.50', 34, 184);
-    ctx.fillStyle = 'rgba(255,255,255,0.78)';
-    ctx.font = '500 12.5px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('本月结余 ¥1,842.00 · 距月末还有 12 天', 34, 214);
-
-    // Two colorful summary pills
-    const cards = [
-      { x: 16, y: 256, w: 173, c1: '#f97316', c2: '#ea580c', title: '餐饮消费', val: '¥642.00' },
-      { x: 201, y: 256, w: 173, c1: '#8b5cf6', c2: '#6d28d9', title: '学习订阅', val: '¥198.00' },
-    ];
-    for (const c of cards) {
-      const g = ctx.createLinearGradient(c.x, c.y, c.x + c.w, c.y + 84);
-      g.addColorStop(0, c.c1);
-      g.addColorStop(1, c.c2);
-      roundRectPath(ctx, c.x, c.y, c.w, 84, 18);
-      ctx.fillStyle = g;
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.88)';
-      ctx.font = '600 12.5px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
-      ctx.fillText(c.title, c.x + 16, c.y + 30);
-      ctx.fillStyle = '#fff';
-      ctx.font = '700 22px -apple-system, "Segoe UI", sans-serif';
-      ctx.fillText(c.val, c.x + 16, c.y + 62);
-    }
-
-    // Ledger transaction list (high-contrast crisp lines & text to test optical clarity)
-    const txs = [
-      { badge: '咖', bg: '#f59e0b', title: '瑞幸生椰拿铁', sub: '今日 08:42 · 支付宝', amt: '-¥18.00' },
-      { badge: '地', bg: '#10b981', title: '地铁通勤 2 号线', sub: '今日 08:15 · 交通卡', amt: '-¥6.00' },
-      { badge: '餐', bg: '#ef4444', title: '食堂牛肉拌饭 + 煎蛋', sub: '昨日 12:18 · 校园卡', amt: '-¥24.50' },
-      { badge: '书', bg: '#6366f1', title: 'Flutter 进阶电子书', sub: '昨日 21:04 · Mastercard', amt: '-¥68.00' },
-      { badge: '水', bg: '#06b6d4', title: '便利店矿泉水 × 2', sub: '12/18 16:30 · 微信', amt: '-¥5.00' },
-      { badge: '影', bg: '#ec4899', title: 'IMAX 电影票两张', sub: '12/17 19:20 · 银行卡', amt: '-¥116.00' },
-      { badge: '超', bg: '#84cc16', title: '盒马鲜生蔬菜水果', sub: '12/16 18:10 · 支付宝', amt: '-¥89.40' },
-      { badge: '收', bg: '#0ea5e9', title: '助教津贴入账', sub: '12/15 10:00 · 银行卡', amt: '+¥800.00', pos: true },
-      { badge: '云', bg: '#8b5cf6', title: 'Cloud VPS 月度账单', sub: '12/14 04:00 · USD 5.00', amt: '-¥36.20' },
-      { badge: '餐', bg: '#f97316', title: '夜晚烧烤聚餐 AA', sub: '12/13 22:40 · 微信', amt: '-¥94.00' },
-      { badge: '电', bg: '#eab308', title: '宿舍电费充值', sub: '12/12 14:05 · 校园卡', amt: '-¥50.00' },
-      { badge: '药', bg: '#14b8a6', title: '药店感冒灵颗粒', sub: '12/11 19:50 · 医保', amt: '-¥19.80' },
-    ];
-
-    // Section title
-    ctx.fillStyle = isDark ? '#9ca3af' : '#6b7280';
-    ctx.font = '600 12.5px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('近期流水（拖拽 Scroll Y 观察文字穿过玻璃边缘）', 20, 368);
-
-    // Striped color calibration strip right between cards to make bending obvious
-    const stripY = 382;
-    const stripColors = ['#ef4444', '#f97316', '#f59e0b', '#10b981', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899'];
-    const sw = 358 / stripColors.length;
-    ctx.save();
-    roundRectPath(ctx, 16, stripY, 358, 12, 6);
-    ctx.clip();
-    stripColors.forEach((col, idx) => {
-      ctx.fillStyle = col;
-      ctx.fillRect(16 + idx * sw, stripY, sw + 0.5, 12);
-    });
-    ctx.restore();
-
-    let y = 408;
-    for (let i = 0; i < txs.length; i++) {
-      const tx = txs[i];
-      roundRectPath(ctx, 16, y, 358, 66, 16);
       ctx.fillStyle = isDark ? '#1a1c22' : '#ffffff';
+      roundRectPath(ctx, 16, 130, 358, 120, 22);
       ctx.fill();
-      ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.09)' : 'rgba(15,23,42,0.08)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
+      ctx.fillStyle = isDark ? '#e5e7eb' : '#1f2937';
+      ctx.font = '600 14px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText('今日可用预算', 34, 166);
+      ctx.font = '700 34px -apple-system, "Segoe UI", sans-serif';
+      ctx.fillText('¥128.50', 34, 212);
+    } else {
+      const grad = ctx.createRadialGradient(80, 180, 20, 180, 320, 360);
+      grad.addColorStop(0, isDark ? 'rgba(59,130,246,0.18)' : 'rgba(59,130,246,0.10)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W_LOG, H_LOG);
 
-      // Colorful icon badge
-      roundRectPath(ctx, 28, y + 13, 40, 40, 12);
-      ctx.fillStyle = tx.bg;
+      ctx.save();
+      ctx.translate(0, -state.scrollY);
+
+      const heroGrad = ctx.createLinearGradient(16, 108, 374, 240);
+      heroGrad.addColorStop(0, isDark ? '#1d4ed8' : '#007aff');
+      heroGrad.addColorStop(1, isDark ? '#0f766e' : '#0d9488');
+      roundRectPath(ctx, 16, 108, 358, 132, 22);
+      ctx.fillStyle = heroGrad;
       ctx.fill();
+
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.font = '600 13px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText('今日可用预算', 34, 140);
       ctx.fillStyle = '#fff';
-      ctx.font = '700 16px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(tx.badge, 48, y + 39);
-      ctx.textAlign = 'left';
+      ctx.font = '700 36px -apple-system, "Segoe UI", sans-serif';
+      ctx.fillText('¥128.50', 34, 184);
+      ctx.fillStyle = 'rgba(255,255,255,0.78)';
+      ctx.font = '500 12.5px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText('本月结余 ¥1,842.00 · 距月末还有 12 天', 34, 214);
 
-      // Crisp title + subtitle
-      ctx.fillStyle = isDark ? '#f3f4f6' : '#111827';
-      ctx.font = '600 14.5px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
-      ctx.fillText(tx.title, 80, y + 30);
+      const cards = [
+        { x: 16, y: 256, w: 173, c1: '#f97316', c2: '#ea580c', title: '餐饮消费', val: '¥642.00' },
+        { x: 201, y: 256, w: 173, c1: '#8b5cf6', c2: '#6d28d9', title: '学习订阅', val: '¥198.00' },
+      ];
+      for (const c of cards) {
+        const g = ctx.createLinearGradient(c.x, c.y, c.x + c.w, c.y + 84);
+        g.addColorStop(0, c.c1);
+        g.addColorStop(1, c.c2);
+        roundRectPath(ctx, c.x, c.y, c.w, 84, 18);
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        ctx.font = '600 12.5px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.fillText(c.title, c.x + 16, c.y + 30);
+        ctx.fillStyle = '#fff';
+        ctx.font = '700 22px -apple-system, "Segoe UI", sans-serif';
+        ctx.fillText(c.val, c.x + 16, c.y + 62);
+      }
+
+      const txs = [
+        { badge: '咖', bg: '#f59e0b', title: '瑞幸生椰拿铁', sub: '今日 08:42 · 支付宝', amt: '-¥18.00' },
+        { badge: '地', bg: '#10b981', title: '地铁通勤 2 号线', sub: '今日 08:15 · 交通卡', amt: '-¥6.00' },
+        { badge: '餐', bg: '#ef4444', title: '食堂牛肉拌饭 + 煎蛋', sub: '昨日 12:18 · 校园卡', amt: '-¥24.50' },
+        { badge: '书', bg: '#6366f1', title: 'Flutter 进阶电子书', sub: '昨日 21:04 · Mastercard', amt: '-¥68.00' },
+        { badge: '水', bg: '#06b6d4', title: '便利店矿泉水 × 2', sub: '12/18 16:30 · 微信', amt: '-¥5.00' },
+        { badge: '影', bg: '#ec4899', title: 'IMAX 电影票两张', sub: '12/17 19:20 · 银行卡', amt: '-¥116.00' },
+        { badge: '超', bg: '#84cc16', title: '盒马鲜生蔬菜水果', sub: '12/16 18:10 · 支付宝', amt: '-¥89.40' },
+        { badge: '收', bg: '#0ea5e9', title: '助教津贴入账', sub: '12/15 10:00 · 银行卡', amt: '+¥800.00', pos: true },
+        { badge: '云', bg: '#8b5cf6', title: 'Cloud VPS 月度账单', sub: '12/14 04:00 · USD 5.00', amt: '-¥36.20' },
+        { badge: '餐', bg: '#f97316', title: '夜晚烧烤聚餐 AA', sub: '12/13 22:40 · 微信', amt: '-¥94.00' },
+        { badge: '电', bg: '#eab308', title: '宿舍电费充值', sub: '12/12 14:05 · 校园卡', amt: '-¥50.00' },
+        { badge: '药', bg: '#14b8a6', title: '药店感冒灵颗粒', sub: '12/11 19:50 · 医保', amt: '-¥19.80' },
+      ];
 
       ctx.fillStyle = isDark ? '#9ca3af' : '#6b7280';
-      ctx.font = '400 11.5px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
-      ctx.fillText(tx.sub, 80, y + 49);
+      ctx.font = '600 12.5px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText('近期流水（拖拽 Scroll Y 观察彩色角标透出毛玻璃）', 20, 368);
 
-      // Amount
-      ctx.fillStyle = tx.pos ? '#10b981' : (isDark ? '#f9fafb' : '#111827');
-      ctx.font = '700 15px -apple-system, "Segoe UI", sans-serif';
-      ctx.textAlign = 'right';
-      ctx.fillText(tx.amt, 358, y + 39);
-      ctx.textAlign = 'left';
+      const stripY = 382;
+      const stripColors = ['#ef4444', '#f97316', '#f59e0b', '#10b981', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899'];
+      const sw = 358 / stripColors.length;
+      ctx.save();
+      roundRectPath(ctx, 16, stripY, 358, 12, 6);
+      ctx.clip();
+      stripColors.forEach((col, idx) => {
+        ctx.fillStyle = col;
+        ctx.fillRect(16 + idx * sw, stripY, sw + 0.5, 12);
+      });
+      ctx.restore();
 
-      y += 76;
-    }
+      let y = 408;
+      for (const tx of txs) {
+        roundRectPath(ctx, 16, y, 358, 66, 16);
+        ctx.fillStyle = isDark ? '#1a1c22' : '#ffffff';
+        ctx.fill();
+        ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.09)' : 'rgba(15,23,42,0.08)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
 
-    // Fine vertical grid lines on bottom margin to clearly show bending geometry
-    ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)';
-    ctx.lineWidth = 1;
-    for (let gx = 20; gx < W_LOG; gx += 24) {
-      ctx.beginPath();
-      ctx.moveTo(gx, 0);
-      ctx.lineTo(gx, y + 200);
-      ctx.stroke();
+        roundRectPath(ctx, 28, y + 13, 40, 40, 12);
+        ctx.fillStyle = tx.bg;
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.font = '700 16px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(tx.badge, 48, y + 39);
+        ctx.textAlign = 'left';
+
+        ctx.fillStyle = isDark ? '#f3f4f6' : '#111827';
+        ctx.font = '600 14.5px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.fillText(tx.title, 80, y + 30);
+
+        ctx.fillStyle = isDark ? '#9ca3af' : '#6b7280';
+        ctx.font = '400 11.5px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.fillText(tx.sub, 80, y + 49);
+
+        ctx.fillStyle = tx.pos ? '#10b981' : (isDark ? '#f9fafb' : '#111827');
+        ctx.font = '700 15px -apple-system, "Segoe UI", sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(tx.amt, 358, y + 39);
+        ctx.textAlign = 'left';
+
+        y += 76;
+      }
+
+      ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)';
+      ctx.lineWidth = 1;
+      for (let gx = 20; gx < W_LOG; gx += 24) {
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, y + 200);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.fillStyle = isDark ? 'rgba(11,12,16,0.92)' : 'rgba(240,242,248,0.92)';
+      ctx.fillRect(0, 0, W_LOG, 94);
+      ctx.fillStyle = isDark ? '#f9fafb' : '#111827';
+      ctx.font = '600 13px -apple-system, "Segoe UI", sans-serif';
+      ctx.fillText('9:41', 30, 32);
+      ctx.font = '700 22px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText('2026-12 账单看板', 20, 76);
     }
 
     ctx.restore();
 
-    // Fixed top app bar
-    ctx.fillStyle = isDark ? 'rgba(11,12,16,0.92)' : 'rgba(242,242,247,0.92)';
-    ctx.fillRect(0, 0, W_LOG, 94);
-    ctx.fillStyle = isDark ? '#f9fafb' : '#111827';
-    ctx.font = '600 13px -apple-system, "Segoe UI", sans-serif';
-    ctx.fillText('9:41', 30, 32);
-    ctx.font = '700 22px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('2026-12 账单看板', 20, 76);
+    // Render bottom scrim & optional self-shadow into blur source canvas for Blur modes
+    blurBgCtx.clearRect(0, 0, W, H);
+    const isOldBlur = state.mode === 'oldBlur';
+    const isNewBlur = state.mode === 'newBlur';
 
-    ctx.restore();
+    if (isOldBlur || isNewBlur) {
+      const scrimCanvas = document.createElement('canvas');
+      scrimCanvas.width = W;
+      scrimCanvas.height = H;
+      const sctx = scrimCanvas.getContext('2d');
+      sctx.drawImage(bgCanvas, 0, 0);
+
+      sctx.save();
+      sctx.scale(DPR, DPR);
+      const rgb = isDark ? '11,12,16' : '240,242,248';
+      const sg = sctx.createLinearGradient(0, PILL.y - 12, 0, H_LOG);
+      if (isOldBlur) {
+        // Exact v0.1.4 heavy scrim (0.0 -> 0.54 -> 0.84)
+        sg.addColorStop(0.0, `rgba(${rgb},0.0)`);
+        sg.addColorStop(0.55, `rgba(${rgb},0.54)`);
+        sg.addColorStop(1.0, `rgba(${rgb},0.84)`);
+      } else {
+        // Refined lighter scrim (0.0 -> 0.18 -> 0.36)
+        sg.addColorStop(0.0, `rgba(${rgb},0.0)`);
+        sg.addColorStop(0.55, `rgba(${rgb},0.18)`);
+        sg.addColorStop(1.0, `rgba(${rgb},0.36)`);
+      }
+      sctx.fillStyle = sg;
+      sctx.fillRect(0, PILL.y - 12, W_LOG, H_LOG - (PILL.y - 12));
+
+      // In Old Blur mode, parent DecoratedBox BoxShadow is ALSO painted BEFORE BackdropFilter!
+      if (isOldBlur) {
+        sctx.shadowColor = isDark ? 'rgba(0,0,0,0.42)' : 'rgba(0,0,0,0.13)';
+        sctx.shadowBlur = 22;
+        sctx.shadowOffsetY = 8;
+        sctx.fillStyle = 'rgba(0,0,0,1)';
+        roundRectPath(sctx, PILL.x, PILL.y, PILL.w, PILL.h, PILL.r);
+        sctx.fill();
+
+        sctx.shadowColor = isDark ? 'rgba(10,132,255,0.42)' : 'rgba(0,122,255,0.28)';
+        sctx.shadowBlur = 18;
+        sctx.shadowOffsetY = 6;
+        roundRectPath(sctx, ORB.x, ORB.y, ORB.w, ORB.h, ORB.r);
+        sctx.fill();
+      }
+      sctx.restore();
+
+      const sigmaPx = (isOldBlur ? 19.0 : state.blurSigma) * DPR;
+      blurBgCtx.save();
+      blurBgCtx.filter = `blur(${sigmaPx}px)`;
+      blurBgCtx.drawImage(scrimCanvas, 0, 0);
+      blurBgCtx.restore();
+    }
   }
 
   function renderForeground() {
     const ctx = fgCtx;
     const isDark = state.theme === 'dark';
+    const isOld = state.mode === 'oldShader' || state.mode === 'oldBlur';
     ctx.clearRect(0, 0, W, H);
     ctx.save();
     ctx.scale(DPR, DPR);
 
-    // Optional bottom scrim (matches MorphFloatingNavBar)
-    if (state.showScrim) {
-      const sc = ctx.createLinearGradient(0, PILL.y - 24, 0, H_LOG);
-      const rgb = isDark ? '11,12,16' : '242,242,247';
-      sc.addColorStop(0, `rgba(${rgb},0.0)`);
-      sc.addColorStop(0.55, `rgba(${rgb},0.10)`);
-      sc.addColorStop(1, `rgba(${rgb},0.26)`);
-      ctx.fillStyle = sc;
-      ctx.fillRect(0, PILL.y - 24, W_LOG, H_LOG - (PILL.y - 24));
-    }
-
-    // Active tab pill inside left dock
     const itemW = (PILL.w - 8) / 3;
-    const ax = PILL.x + 4;
+    const ax = PILL.x + 4 + itemW;
     const ay = PILL.y + 4;
     const ah = PILL.h - 8;
-    const ag = ctx.createLinearGradient(ax, ay, ax, ay + ah);
-    if (isDark) {
-      ag.addColorStop(0, 'rgba(255,255,255,0.24)');
-      ag.addColorStop(1, 'rgba(255,255,255,0.12)');
-    } else {
-      ag.addColorStop(0, 'rgba(255,255,255,0.58)');
-      ag.addColorStop(1, 'rgba(255,255,255,0.34)');
-    }
-    roundRectPath(ctx, ax, ay, itemW, ah, ah / 2);
-    ctx.fillStyle = ag;
-    ctx.fill();
-    ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.24)' : 'rgba(255,255,255,0.88)';
-    ctx.lineWidth = 0.7;
-    ctx.stroke();
 
-    // Tab icons + labels
+    ctx.save();
+    if (isOld) {
+      ctx.shadowColor = isDark ? 'rgba(0,0,0,0.34)' : 'rgba(0,0,0,0.10)';
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 2;
+      squirclePath(ctx, ax, ay, itemW, ah, ah / 2);
+      const ag = ctx.createLinearGradient(ax, ay, ax, ay + ah);
+      if (state.mode === 'oldBlur') {
+        ag.addColorStop(0, isDark ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.92)');
+        ag.addColorStop(1, isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.72)');
+      } else {
+        ag.addColorStop(0, isDark ? 'rgba(255,255,255,0.26)' : 'rgba(255,255,255,0.62)');
+        ag.addColorStop(1, isDark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.38)');
+      }
+      ctx.fillStyle = ag;
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.26)' : 'rgba(255,255,255,0.95)';
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
+    } else {
+      ctx.shadowColor = isDark ? 'rgba(0,0,0,0.22)' : 'rgba(15,23,42,0.05)';
+      ctx.shadowBlur = 5;
+      ctx.shadowOffsetY = 1;
+      roundRectPath(ctx, ax, ay, itemW, ah, ah / 2);
+      const ag = ctx.createLinearGradient(ax, ay, ax, ay + ah);
+      if (state.mode === 'newBlur') {
+        ag.addColorStop(0, isDark ? 'rgba(255,255,255,0.24)' : 'rgba(255,255,255,0.76)');
+        ag.addColorStop(1, isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.52)');
+      } else {
+        ag.addColorStop(0, isDark ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.72)');
+        ag.addColorStop(1, isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.48)');
+      }
+      ctx.fillStyle = ag;
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.86)';
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    const activeBlue = isDark ? '#7da6ff' : '#3a5795';
     const tabs = [
-      { label: '今日看板', active: true, icon: 'grid' },
-      { label: '流水与周期', active: false, icon: 'list' },
+      { label: '今日看板', active: false, icon: 'grid' },
+      { label: '流水与周期', active: true, icon: 'list' },
       { label: '预算与专项', active: false, icon: 'pie' },
     ];
     tabs.forEach((t, i) => {
       const cx = PILL.x + 4 + itemW * (i + 0.5);
       const cy = PILL.y + 22;
       const col = t.active
-        ? (isDark ? '#0a84ff' : '#007aff')
-        : (isDark ? 'rgba(255,255,255,0.74)' : 'rgba(17,24,39,0.68)');
+        ? activeBlue
+        : (isDark ? 'rgba(255,255,255,0.74)' : 'rgba(60,64,75,0.78)');
       ctx.strokeStyle = col;
       ctx.fillStyle = col;
       ctx.lineWidth = 1.9;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       if (t.icon === 'grid') {
-        roundRectPath(ctx, cx - 8, cy - 8, 16, 16, 3.5);
+        roundRectPath(ctx, cx - 8, cy - 8, 16, 16, 3);
         ctx.stroke();
         ctx.beginPath();
         ctx.moveTo(cx - 8, cy - 2.5);
@@ -586,12 +687,12 @@
         ctx.stroke();
         ctx.fillRect(cx - 4.5, cy + 1.5, 4, 4);
       } else if (t.icon === 'list') {
-        for (const dy of [-5, 0, 5]) {
-          ctx.beginPath();
-          ctx.moveTo(cx - 7.5, cy + dy);
-          ctx.lineTo(cx + 7.5, cy + dy);
-          ctx.stroke();
-        }
+        roundRectPath(ctx, cx - 6.5, cy - 8, 13, 16, 2);
+        ctx.fill();
+        ctx.fillStyle = isDark ? '#1e293b' : '#eef1f8';
+        ctx.fillRect(cx - 3.5, cy - 4.5, 7, 1.8);
+        ctx.fillRect(cx - 3.5, cy - 0.5, 7, 1.8);
+        ctx.fillRect(cx - 3.5, cy + 3.5, 4.5, 1.8);
       } else {
         ctx.beginPath();
         ctx.arc(cx, cy, 8, 0, Math.PI * 2);
@@ -600,15 +701,15 @@
         ctx.moveTo(cx, cy);
         ctx.lineTo(cx, cy - 8);
         ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + 6.5, cy + 4);
+        ctx.lineTo(cx + 8, cy);
         ctx.stroke();
       }
+      ctx.fillStyle = col;
       ctx.font = `${t.active ? 600 : 500} 10.5px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`;
       ctx.textAlign = 'center';
       ctx.fillText(t.label, cx, PILL.y + 46);
     });
 
-    // Primary circular action orb plus glyph
     const ox = ORB.x + ORB.w / 2;
     const oy = ORB.y + ORB.h / 2;
     ctx.strokeStyle = '#ffffff';
@@ -623,7 +724,6 @@
     ctx.restore();
   }
 
-  // WebGL2 Setup
   const gl = glCanvas.getContext('webgl2', { antialias: true, premultipliedAlpha: false });
   if (!gl) {
     errBox.style.display = 'block';
@@ -641,7 +741,6 @@
     }
   `;
 
-  // Renders full backdrop + exact morph_ui liquid glass shader on pill & orb
   const FS = `#version 300 es
     precision highp float;
 
@@ -649,13 +748,12 @@
     out vec4 frag_color;
 
     uniform sampler2D u_bg;
+    uniform sampler2D u_blur_bg;
     uniform sampler2D u_fg;
-    uniform vec2 u_screen;       // physical pixels (780, 1688)
-    uniform vec4 u_pill;         // physical pixels (x, y, w, h)
-    uniform vec4 u_orb;          // physical pixels (x, y, w, h)
-    uniform int u_mode;          // 0 = new physical glass, 1 = old v0.1.3 broken
-    uniform int u_sim_full;      // 1 = simulate full-screen u_size
-    uniform float u_super_n;     // 2.0 or 4.0
+    uniform vec2 u_screen;
+    uniform vec4 u_pill;
+    uniform vec4 u_orb;
+    uniform int u_mode; // 0 = newShader, 1 = oldShader, 2 = newBlur, 3 = oldBlur
     uniform float u_is_dark;
     uniform float u_refraction_px;
     uniform float u_bevel_px;
@@ -666,8 +764,7 @@
     uniform float u_dpr;
 
     vec2 toTexUv(vec2 px) {
-      vec2 uv = px / u_screen;
-      return clamp(uv, vec2(0.001), vec2(0.999));
+      return clamp(px / u_screen, vec2(0.001), vec2(0.999));
     }
 
     float superSdfPx(vec2 p, vec2 halfSize, float r, float n) {
@@ -677,194 +774,247 @@
       return cd + min(max(q.x, q.y), 0.0) - r;
     }
 
-    // Old v0.1.3 sparse 9-tap sampler
-    vec4 sampleOld9(vec2 uv, vec2 blurUv) {
-      vec4 acc = texture(u_bg, clamp(uv, 0.001, 0.999)) * 0.24;
-      acc += texture(u_bg, clamp(uv + vec2(blurUv.x, 0.0), 0.001, 0.999)) * 0.11;
-      acc += texture(u_bg, clamp(uv - vec2(blurUv.x, 0.0), 0.001, 0.999)) * 0.11;
-      acc += texture(u_bg, clamp(uv + vec2(0.0, blurUv.y), 0.001, 0.999)) * 0.11;
-      acc += texture(u_bg, clamp(uv - vec2(0.0, blurUv.y), 0.001, 0.999)) * 0.11;
-      vec2 d = blurUv * 0.7071;
-      acc += texture(u_bg, clamp(uv + d, 0.001, 0.999)) * 0.08;
-      acc += texture(u_bg, clamp(uv - d, 0.001, 0.999)) * 0.08;
-      acc += texture(u_bg, clamp(uv + vec2(d.x, -d.y), 0.001, 0.999)) * 0.08;
-      acc += texture(u_bg, clamp(uv + vec2(-d.x, d.y), 0.001, 0.999)) * 0.08;
-      return acc;
+    float rawShadow(vec2 fragPx, vec4 rect, float rPx, float n, float offsetY, float blur, float alpha) {
+      vec2 halfSize = rect.zw * 0.5;
+      vec2 center = rect.xy + halfSize + vec2(0.0, offsetY * u_dpr);
+      float sd = superSdfPx(fragPx - center, halfSize, rPx, n);
+      return (1.0 - smoothstep(-blur * 0.15 * u_dpr, blur * u_dpr, sd)) * alpha;
     }
 
-    // Smooth 2-ring 17-tap Gaussian disc sampler (physical pixel radius)
-    vec4 sampleSmooth17(vec2 px, float radiusPx) {
-      if (radiusPx <= 0.05) {
-        return texture(u_bg, toTexUv(px));
+    float isDarkBoost(float isDark, bool isOrb) {
+      if (isOrb) return isDark > 0.5 ? 0.34 : 0.42;
+      return isDark > 0.5 ? 0.28 : 0.55;
+    }
+
+    vec3 sampleBgWithOptionalSelfShadow(vec2 px) {
+      vec3 c = texture(u_bg, toTexUv(px)).rgb;
+      if (u_mode == 1) {
+        float pSh = rawShadow(px, u_pill, u_pill.w * 0.5, 2.0, 8.0, 22.0, u_is_dark > 0.5 ? 0.42 : 0.13);
+        float oSh = rawShadow(px, u_orb, u_orb.w * 0.5, 2.0, 6.0, 18.0, u_is_dark > 0.5 ? 0.42 : 0.28);
+        c *= (1.0 - pSh);
+        c = mix(c, u_is_dark > 0.5 ? vec3(0.08, 0.15, 0.35) : vec3(0.24, 0.34, 0.58), oSh);
       }
-      vec4 acc = texture(u_bg, toTexUv(px)) * 0.16;
+      return c;
+    }
+
+    vec3 sampleSmooth17(vec2 px, float radiusPx) {
+      if (radiusPx <= 0.05) {
+        return sampleBgWithOptionalSelfShadow(px);
+      }
+      vec3 acc = sampleBgWithOptionalSelfShadow(px) * 0.16;
       float r1 = radiusPx * 0.50;
       float r2 = radiusPx;
-      // Inner ring (8 taps, sum = 0.44)
       for (int i = 0; i < 8; i++) {
-        float a = float(i) * 0.78539816; // pi/4
-        acc += texture(u_bg, toTexUv(px + vec2(cos(a), sin(a)) * r1)) * 0.055;
+        float a = float(i) * 0.78539816;
+        acc += sampleBgWithOptionalSelfShadow(px + vec2(cos(a), sin(a)) * r1) * 0.055;
       }
-      // Outer ring rotated by 22.5 deg (8 taps, sum = 0.40)
       for (int i = 0; i < 8; i++) {
         float a = float(i) * 0.78539816 + 0.39269908;
-        acc += texture(u_bg, toTexUv(px + vec2(cos(a), sin(a)) * r2)) * 0.050;
+        acc += sampleBgWithOptionalSelfShadow(px + vec2(cos(a), sin(a)) * r2) * 0.050;
       }
       return acc;
     }
 
-    vec3 shadeGlass(vec2 fragPx, vec4 rect, float rPx, float n, bool isOrb) {
+    vec3 shadeOldShader(vec2 fragPx, vec4 rect, float rPx, bool isOrb) {
       vec2 halfSize = rect.zw * 0.5;
-      vec2 center = rect.xy + halfSize;
-      vec2 p = fragPx - center;
+      vec2 p = fragPx - (rect.xy + halfSize);
+      float n = isOrb ? 2.0 : 4.0;
       float sd = superSdfPx(p, halfSize, rPx, n);
-
-      if (u_mode == 1) {
-        // Exact v0.1.3 broken shader math
-        vec2 safeSize = u_sim_full == 1 ? u_screen : rect.zw;
-        vec2 layoutUv = u_sim_full == 1 ? (fragPx / u_screen) : ((fragPx - rect.xy) / rect.zw);
-        float minSide = max(min(safeSize.x, safeSize.y), 1.0);
-        vec2 aspect = safeSize / minSide;
-        vec2 h2 = aspect * 0.5;
-        vec2 p2 = (layoutUv - 0.5) * aspect;
-        float r2 = u_sim_full == 1 ? (rPx / minSide) : 0.5;
-        float sd2 = superSdfPx(p2, h2, clamp(r2, 0.0, 0.5), n);
-        float eps = 0.004;
-        float gx = superSdfPx(p2 + vec2(eps, 0.0), h2, clamp(r2, 0.0, 0.5), n)
-                 - superSdfPx(p2 - vec2(eps, 0.0), h2, clamp(r2, 0.0, 0.5), n);
-        float gy = superSdfPx(p2 + vec2(0.0, eps), h2, clamp(r2, 0.0, 0.5), n)
-                 - superSdfPx(p2 - vec2(0.0, eps), h2, clamp(r2, 0.0, 0.5), n);
-        vec2 g2 = vec2(gx, gy);
-        vec2 norm2 = g2 / max(length(g2), 1e-5);
-        float edge2 = 1.0 - smoothstep(0.0, 0.34, max(-sd2, 0.0));
-        vec2 off2 = -norm2 * pow(edge2, 1.75) * 0.24 / aspect;
-        vec2 blurUv2 = vec2(0.014) / aspect;
-        vec2 sampleBase = u_sim_full == 1 ? (layoutUv + off2) : ((rect.xy / u_screen) + (layoutUv + off2) * (rect.zw / u_screen));
-        vec4 sG = sampleOld9(sampleBase, blurUv2);
-        vec2 offR = u_sim_full == 1 ? (layoutUv + off2 * 1.045) : ((rect.xy / u_screen) + (layoutUv + off2 * 1.045) * (rect.zw / u_screen));
-        vec2 offB = u_sim_full == 1 ? (layoutUv + off2 * 0.955) : ((rect.xy / u_screen) + (layoutUv + off2 * 0.955) * (rect.zw / u_screen));
-        float sR = texture(u_bg, clamp(offR, 0.001, 0.999)).r;
-        float sB = texture(u_bg, clamp(offB, 0.001, 0.999)).b;
-        vec3 col = mix(sG.rgb, vec3(sR, sG.g, sB), clamp(edge2 * 1.15, 0.0, 1.0));
-        float rim = pow(edge2, 2.8) * 0.45;
-        col = clamp(col + vec3(rim), 0.0, 1.0);
-        vec3 tint = u_is_dark > 0.5 ? vec3(0.14, 0.14, 0.16) : vec3(1.0);
-        return mix(col, tint, 0.18);
-      }
-
-      // === NEW PHYSICAL LIQUID GLASS ===
-      // Outward SDF normal in physical pixels
       const float eps = 1.0;
-      float gx = superSdfPx(p + vec2(eps, 0.0), halfSize, rPx, n)
-               - superSdfPx(p - vec2(eps, 0.0), halfSize, rPx, n);
-      float gy = superSdfPx(p + vec2(0.0, eps), halfSize, rPx, n)
-               - superSdfPx(p - vec2(0.0, eps), halfSize, rPx, n);
-      vec2 grad = vec2(gx, gy);
+      vec2 grad = vec2(
+        superSdfPx(p + vec2(eps, 0.0), halfSize, rPx, n) - superSdfPx(p - vec2(eps, 0.0), halfSize, rPx, n),
+        superSdfPx(p + vec2(0.0, eps), halfSize, rPx, n) - superSdfPx(p - vec2(0.0, eps), halfSize, rPx, n)
+      );
       vec2 normal = grad / max(length(grad), 1e-5);
+      float t = 1.0 - clamp(max(-sd, 0.0) / max(u_bevel_px, 1.0), 0.0, 1.0);
+      vec2 off = -normal * (t * t * t) * u_refraction_px;
 
-      // Strictly confined optical bevel: center stays calm & distortion-free!
-      float distFromEdge = max(-sd, 0.0);
-      float t = 1.0 - clamp(distFromEdge / max(u_bevel_px, 1.0), 0.0, 1.0);
-      // Smooth convex dome profile (0 slope in center, steep bend right near lip)
-      float bendProfile = t * t * t;
-      vec2 refractOffsetPx = -normal * bendProfile * u_refraction_px;
-
-      // Smooth 17-tap Gaussian disc frost
-      vec4 frosted = sampleSmooth17(fragPx + refractOffsetPx, u_blur_px);
-      vec3 col = frosted.rgb;
-
-      // Very subtle RGB chromatic dispersion strictly on outer rim bevel
+      vec3 col = sampleSmooth17(fragPx + off, u_blur_px);
       if (u_dispersion_px > 0.01 && t > 0.01) {
-        vec2 dispDir = -normal * (t * t) * u_dispersion_px;
-        float rCh = sampleSmooth17(fragPx + refractOffsetPx + dispDir, u_blur_px * 0.65).r;
-        float bCh = sampleSmooth17(fragPx + refractOffsetPx - dispDir, u_blur_px * 0.65).b;
-        col = vec3(rCh, col.g, bCh);
+        vec2 dd = -normal * (t * t) * u_dispersion_px;
+        col = vec3(
+          sampleSmooth17(fragPx + off + dd, u_blur_px * 0.65).r,
+          col.g,
+          sampleSmooth17(fragPx + off - dd, u_blur_px * 0.65).b
+        );
       }
 
-      // Crisp specular Fresnel rim catchlight (top-left primary + bottom-right bounce)
       vec2 lightDir = normalize(vec2(-0.65, -0.76));
       float keyLight = max(dot(normal, lightDir), 0.0);
       float bounceLight = max(dot(normal, -lightDir), 0.0) * 0.55;
-      float outerLip = smoothstep(0.55, 1.0, t);
-      float innerGlow = pow(t, 3.0) * 0.16;
-      float spec = (outerLip * (0.25 + 0.75 * (keyLight + bounceLight)) + innerGlow)
-                 * u_rim_intensity
-                 * mix(1.0, 0.72, u_is_dark);
+      float spec = (smoothstep(0.55, 1.0, t) * (0.25 + 0.75 * (keyLight + bounceLight)) + pow(t, 3.0) * 0.16)
+                 * u_rim_intensity * mix(1.0, 0.72, u_is_dark);
+      col = clamp(col + vec3(spec), 0.0, 1.0);
 
-      // Gentle glass tint (primary orb gets blue CTA glass fill)
-      vec3 tintColor;
-      float tintA;
+      float vertical = clamp((fragPx.y - rect.y) / rect.w, 0.0, 1.0);
+      float clipSd = superSdfPx(p, halfSize, rPx, 2.0);
+      float bm = 1.0 - smoothstep(0.0, 1.6, abs(clipSd + 0.8));
       if (isOrb) {
-        tintColor = u_is_dark > 0.5 ? vec3(0.04, 0.52, 1.0) : vec3(0.0, 0.48, 1.0);
-        tintA = 0.78;
+        vec3 primaryBlue = u_is_dark > 0.5 ? vec3(0.22, 0.44, 0.85) : vec3(0.25, 0.36, 0.60);
+        col = mix(col, primaryBlue, mix(0.88, 0.72, vertical));
+        col = mix(col, vec3(1.0), bm * 0.48);
       } else {
-        float vertical = clamp((fragPx.y - rect.y) / rect.w, 0.0, 1.0);
-        tintColor = u_is_dark > 0.5
-          ? mix(vec3(0.18, 0.18, 0.20), vec3(0.10, 0.10, 0.12), vertical)
-          : vec3(1.0);
-        tintA = u_tint_alpha * mix(1.15, 0.78, vertical);
+        vec3 tint = u_is_dark > 0.5 ? vec3(0.14, 0.14, 0.16) : vec3(1.0);
+        col = mix(col, tint, mix(u_is_dark > 0.5 ? 0.38 : 0.28, u_is_dark > 0.5 ? 0.24 : 0.16, vertical));
+        col = mix(col, vec3(1.0), bm * (u_is_dark > 0.5 ? 0.18 : 0.84));
       }
-      col = mix(col, tintColor, clamp(tintA, 0.0, 0.92));
-
-      // Subtle hairline bright edge border (1 physical px)
-      float borderMask = 1.0 - smoothstep(0.0, 1.6, abs(sd + 0.8));
-      vec3 borderCol = u_is_dark > 0.5 ? vec3(1.0) : vec3(1.0);
-      float borderAlpha = mix(u_is_dark > 0.5 ? 0.22 : 0.70, u_is_dark > 0.5 ? 0.46 : 0.95, keyLight + bounceLight);
-
-      col = clamp(col + vec3(spec) * (isOrb ? 0.65 : 1.0), 0.0, 1.0);
-      col = mix(col, borderCol, borderMask * borderAlpha);
       return col;
     }
 
-    float shapeShadow(vec2 fragPx, vec4 rect, float rPx, float n) {
+    vec3 shadeNewShader(vec2 fragPx, vec4 rect, float rPx, bool isOrb) {
       vec2 halfSize = rect.zw * 0.5;
-      vec2 center = rect.xy + halfSize + vec2(0.0, 8.0 * u_dpr);
-      float sd = superSdfPx(fragPx - center, halfSize, rPx, n);
-      float blur = 20.0 * u_dpr;
-      return (1.0 - smoothstep(-blur * 0.15, blur, sd)) * (u_is_dark > 0.5 ? 0.45 : 0.14);
+      vec2 p = fragPx - (rect.xy + halfSize);
+      float sd = superSdfPx(p, halfSize, rPx, 2.0);
+      const float eps = 1.0;
+      vec2 grad = vec2(
+        superSdfPx(p + vec2(eps, 0.0), halfSize, rPx, 2.0) - superSdfPx(p - vec2(eps, 0.0), halfSize, rPx, 2.0),
+        superSdfPx(p + vec2(0.0, eps), halfSize, rPx, 2.0) - superSdfPx(p - vec2(0.0, eps), halfSize, rPx, 2.0)
+      );
+      vec2 normal = grad / max(length(grad), 1e-5);
+      float t = 1.0 - clamp(max(-sd, 0.0) / max(u_bevel_px, 1.0), 0.0, 1.0);
+      vec2 off = -normal * (t * t * t) * u_refraction_px;
+
+      vec3 col = sampleSmooth17(fragPx + off, u_blur_px);
+      if (u_dispersion_px > 0.01 && t > 0.01) {
+        vec2 dd = -normal * (t * t) * u_dispersion_px;
+        col = vec3(
+          sampleSmooth17(fragPx + off + dd, u_blur_px * 0.65).r,
+          col.g,
+          sampleSmooth17(fragPx + off - dd, u_blur_px * 0.65).b
+        );
+      }
+
+      float vertical = clamp((fragPx.y - rect.y) / rect.w, 0.0, 1.0);
+      if (isOrb) {
+        vec3 blueTop = u_is_dark > 0.5 ? vec3(0.06, 0.50, 0.98) : vec3(0.18, 0.42, 0.84);
+        vec3 blueBot = u_is_dark > 0.5 ? vec3(0.02, 0.36, 0.82) : vec3(0.12, 0.31, 0.70);
+        col = mix(col, mix(blueTop, blueBot, vertical), mix(0.84, 0.74, vertical));
+      } else {
+        vec3 tintCol = u_is_dark > 0.5
+          ? mix(vec3(0.18, 0.19, 0.22), vec3(0.10, 0.11, 0.13), vertical)
+          : vec3(1.0);
+        col = mix(col, tintCol, clamp(u_tint_alpha * mix(1.12, 0.80, vertical), 0.0, 0.88));
+      }
+
+      vec2 lightDir = normalize(vec2(-0.62, -0.78));
+      float keyLight = max(dot(normal, lightDir), 0.0);
+      float bounceLight = max(dot(normal, -lightDir), 0.0) * 0.52;
+      float outerLip = smoothstep(0.76, 1.0, t);
+      float microBevel = smoothstep(0.35, 0.92, t) * (1.0 - smoothstep(0.92, 1.0, t)) * 0.14;
+      float specAmt = (outerLip * (0.28 + 0.72 * (keyLight + bounceLight)) + microBevel)
+                    * u_rim_intensity * mix(isOrb ? 0.55 : 0.78, 0.62, u_is_dark);
+      col = 1.0 - (1.0 - col) * (1.0 - clamp(vec3(specAmt), 0.0, 0.85));
+
+      float rimStroke = 1.0 - smoothstep(0.0, 1.5, abs(sd + 0.9));
+      float strokeAlpha = (0.26 + 0.54 * (keyLight + bounceLight)) * isDarkBoost(u_is_dark, isOrb);
+      col = 1.0 - (1.0 - col) * (1.0 - vec3(rimStroke * strokeAlpha));
+
+      if (u_is_dark < 0.5 && !isOrb) {
+        float outerContour = 1.0 - smoothstep(0.0, 1.6, abs(sd + 0.2));
+        col = mix(col, vec3(0.12, 0.16, 0.26), outerContour * 0.085);
+      }
+      return clamp(col, 0.0, 1.0);
+    }
+
+    vec3 shadeBlur(vec2 fragPx, vec4 rect, float rPx, bool isOrb, bool isOld) {
+      vec2 halfSize = rect.zw * 0.5;
+      vec2 p = fragPx - (rect.xy + halfSize);
+      float sd = superSdfPx(p, halfSize, rPx, 2.0);
+      float vertical = clamp((fragPx.y - rect.y) / rect.w, 0.0, 1.0);
+
+      // u_blur_bg is already blurred with real Canvas2D Gaussian blur (+ scrim, and + self-shadow in oldBlur)
+      vec3 col = texture(u_blur_bg, toTexUv(fragPx)).rgb;
+
+      if (isOld) {
+        if (isOrb) {
+          vec3 blue = u_is_dark > 0.5 ? vec3(0.04, 0.52, 1.0) : vec3(0.25, 0.36, 0.60);
+          // Nearly opaque 0.95 -> 0.80 kills all blur visibility!
+          col = mix(col, blue, mix(0.95, 0.80, vertical));
+        } else {
+          vec3 tint = u_is_dark > 0.5
+            ? mix(vec3(0.17, 0.17, 0.18), vec3(0.11, 0.11, 0.12), vertical)
+            : vec3(1.0);
+          // Heavy milky tint 0.76 -> 0.56 (dark 0.70 -> 0.56)
+          float a = u_is_dark > 0.5 ? mix(0.70, 0.56, vertical) : mix(0.76, 0.56, vertical);
+          col = mix(col, tint, a);
+        }
+        float bm = 1.0 - smoothstep(0.0, 1.6, abs(sd + 0.8));
+        col = mix(col, vec3(1.0), bm * (isOrb ? 0.48 : (u_is_dark > 0.5 ? 0.18 : 0.84)));
+      } else {
+        if (isOrb) {
+          vec3 blueTop = u_is_dark > 0.5 ? vec3(0.06, 0.50, 0.98) : vec3(0.18, 0.42, 0.84);
+          vec3 blueBot = u_is_dark > 0.5 ? vec3(0.02, 0.36, 0.82) : vec3(0.12, 0.31, 0.70);
+          // Refined translucent glass orb: 0.84 -> 0.72
+          col = mix(col, mix(blueTop, blueBot, vertical), mix(0.84, 0.72, vertical));
+        } else {
+          vec3 tint = u_is_dark > 0.5
+            ? mix(vec3(0.18, 0.19, 0.22), vec3(0.11, 0.12, 0.14), vertical)
+            : vec3(1.0);
+          // Driven by Tint Alpha slider (recommended ~0.45 light / ~0.50 dark)
+          col = mix(col, tint, clamp(u_tint_alpha * mix(1.14, 0.84, vertical), 0.0, 0.88));
+        }
+        // Subtle directional frosted hairline rim (no chalky border)
+        const float eps = 1.0;
+        vec2 grad = vec2(
+          superSdfPx(p + vec2(eps, 0.0), halfSize, rPx, 2.0) - superSdfPx(p - vec2(eps, 0.0), halfSize, rPx, 2.0),
+          superSdfPx(p + vec2(0.0, eps), halfSize, rPx, 2.0) - superSdfPx(p - vec2(0.0, eps), halfSize, rPx, 2.0)
+        );
+        vec2 normal = grad / max(length(grad), 1e-5);
+        vec2 lightDir = normalize(vec2(-0.62, -0.78));
+        float keyLight = max(dot(normal, lightDir), 0.0);
+        float bounceLight = max(dot(normal, -lightDir), 0.0) * 0.45;
+        float rimStroke = 1.0 - smoothstep(0.0, 1.5, abs(sd + 0.9));
+        float strokeAlpha = (0.24 + 0.50 * (keyLight + bounceLight)) * isDarkBoost(u_is_dark, isOrb);
+        col = 1.0 - (1.0 - col) * (1.0 - vec3(rimStroke * strokeAlpha));
+        if (u_is_dark < 0.5 && !isOrb) {
+          float outerContour = 1.0 - smoothstep(0.0, 1.6, abs(sd + 0.2));
+          col = mix(col, vec3(0.12, 0.16, 0.26), outerContour * 0.07);
+        }
+      }
+      return clamp(col, 0.0, 1.0);
     }
 
     void main() {
-      // Top-down logical pixel coordinates matching Canvas2D & Flutter
       vec2 fragPx = vec2(v_uv.x * u_screen.x, (1.0 - v_uv.y) * u_screen.y);
       vec3 col = texture(u_bg, toTexUv(fragPx)).rgb;
 
-      // Soft drop shadows behind pill and orb
-      float pSh = shapeShadow(fragPx, u_pill, u_pill.w * 0.5, u_super_n);
-      float oSh = shapeShadow(fragPx, u_orb, u_orb.w * 0.5, 2.0);
-      col *= (1.0 - pSh * 0.9);
-      col = mix(col, u_is_dark > 0.5 ? vec3(0.0, 0.2, 0.5) : vec3(0.0, 0.35, 0.85), oSh * 0.55);
+      // Soft bottom scrim outside islands in Blur modes
+      if (u_mode == 2 || u_mode == 3) {
+        float st = clamp((fragPx.y - (u_pill.y - 12.0 * u_dpr)) / (u_screen.y - (u_pill.y - 12.0 * u_dpr)), 0.0, 1.0);
+        float sa = u_mode == 3
+          ? mix(0.0, 0.84, smoothstep(0.0, 1.0, st))
+          : mix(0.0, 0.36, smoothstep(0.0, 1.0, st));
+        vec3 scCol = u_is_dark > 0.5 ? vec3(0.043, 0.047, 0.063) : vec3(0.941, 0.949, 0.973);
+        col = mix(col, scCol, sa);
+      }
 
-      // Pill island
-      float sdPill = superSdfPx(
-        fragPx - (u_pill.xy + u_pill.zw * 0.5),
-        u_pill.zw * 0.5,
-        u_pill.w * 0.5,
-        u_super_n
-      );
+      float sdPill = superSdfPx(fragPx - (u_pill.xy + u_pill.zw * 0.5), u_pill.zw * 0.5, u_pill.w * 0.5, 2.0);
+      float sdOrb  = superSdfPx(fragPx - (u_orb.xy + u_orb.zw * 0.5),   u_orb.zw * 0.5,  u_orb.w * 0.5,  2.0);
+
+      // Hollow outer-only shadows for all modes except oldBlur (where self-shadow is baked inside u_blur_bg)
+      float pSh = rawShadow(fragPx, u_pill, u_pill.w * 0.5, 2.0, 6.0, 18.0, u_is_dark > 0.5 ? 0.42 : 0.10);
+      float oSh = rawShadow(fragPx, u_orb,  u_orb.w * 0.5,  2.0, 5.0, 16.0, u_is_dark > 0.5 ? 0.42 : 0.22);
+      if (sdPill > -0.5) col *= (1.0 - pSh * 0.85);
+      if (sdOrb > -0.5)  col = mix(col, u_is_dark > 0.5 ? vec3(0.0, 0.2, 0.55) : vec3(0.10, 0.30, 0.72), oSh * 0.58);
+
       if (sdPill < 1.2) {
-        vec3 pillCol = shadeGlass(fragPx, u_pill, u_pill.w * 0.5, u_super_n, false);
-        float a = 1.0 - smoothstep(-0.8, 0.8, sdPill);
-        col = mix(col, pillCol, a);
+        vec3 pillCol;
+        if (u_mode == 1) pillCol = shadeOldShader(fragPx, u_pill, u_pill.w * 0.5, false);
+        else if (u_mode == 0) pillCol = shadeNewShader(fragPx, u_pill, u_pill.w * 0.5, false);
+        else pillCol = shadeBlur(fragPx, u_pill, u_pill.w * 0.5, false, u_mode == 3);
+        col = mix(col, pillCol, 1.0 - smoothstep(-0.8, 0.8, sdPill));
       }
 
-      // Orb island
-      float sdOrb = superSdfPx(
-        fragPx - (u_orb.xy + u_orb.zw * 0.5),
-        u_orb.zw * 0.5,
-        u_orb.w * 0.5,
-        2.0
-      );
       if (sdOrb < 1.2) {
-        vec3 orbCol = shadeGlass(fragPx, u_orb, u_orb.w * 0.5, 2.0, true);
-        float a = 1.0 - smoothstep(-0.8, 0.8, sdOrb);
-        col = mix(col, orbCol, a);
+        vec3 orbCol;
+        if (u_mode == 1) orbCol = shadeOldShader(fragPx, u_orb, u_orb.w * 0.5, true);
+        else if (u_mode == 0) orbCol = shadeNewShader(fragPx, u_orb, u_orb.w * 0.5, true);
+        else orbCol = shadeBlur(fragPx, u_orb, u_orb.w * 0.5, true, u_mode == 3);
+        col = mix(col, orbCol, 1.0 - smoothstep(-0.8, 0.8, sdOrb));
       }
 
-      // Composite crisp foreground dock icons & labels
       vec4 fg = texture(u_fg, toTexUv(fragPx));
       col = mix(col, fg.rgb, fg.a);
-
       frag_color = vec4(col, 1.0);
     }
   `;
@@ -912,18 +1062,17 @@
   }
 
   const bgTex = makeTex();
+  const blurBgTex = makeTex();
   const fgTex = makeTex();
-
-  const u = (name) => gl.getUniformLocation(prog, name);
+  const u = (n) => gl.getUniformLocation(prog, n);
   const uniforms = {
     bg: u('u_bg'),
+    blurBg: u('u_blur_bg'),
     fg: u('u_fg'),
     screen: u('u_screen'),
     pill: u('u_pill'),
     orb: u('u_orb'),
     mode: u('u_mode'),
-    simFull: u('u_sim_full'),
-    superN: u('u_super_n'),
     isDark: u('u_is_dark'),
     refractionPx: u('u_refraction_px'),
     bevelPx: u('u_bevel_px'),
@@ -943,29 +1092,54 @@
 
   function updateDartSnippet() {
     const fmt = (v, d = 2) => Number(v).toFixed(d);
-    dartOut.textContent =
+    if (state.mode === 'newBlur' || state.mode === 'oldBlur') {
+      const sigma = state.mode === 'oldBlur' ? 19.0 : state.blurSigma;
+      dartOut.textContent =
+`MorphNavThemeData(
+  style: MorphUiStyle.cupertino,
+  glassEffect: MorphGlassEffect.blur,
+  blurSigma: ${fmt(sigma, 1)}, // logical px + TileMode.clamp
+  // Recommended scrim: 0.0 -> 0.18 -> 0.36
+  // Recommended tint:  ${state.theme === 'dark' ? '0.56 -> 0.42' : `${fmt(state.tintAlpha * 1.14)} -> ${fmt(state.tintAlpha * 0.84)}`}
+)`;
+    } else {
+      dartOut.textContent =
 `MorphNavThemeData(
   style: MorphUiStyle.cupertino,
   glassEffect: MorphGlassEffect.shader,
-  useSuperellipse: ${state.superellipse},
+  useSuperellipse: false, // n=2 matches capsule clip
   shaderRefraction: ${fmt(state.refractionPx)}, // logical px
   shaderBevelWidth: ${fmt(state.bevelPx)}, // logical px
   shaderBlurRadius: ${fmt(state.blurPx)}, // logical px
   shaderDispersion: ${fmt(state.dispersionPx)}, // logical px
   shaderRimIntensity: ${fmt(state.rimIntensity)},
 )`;
+    }
+  }
+
+  function modeInt() {
+    if (state.mode === 'newShader') return 0;
+    if (state.mode === 'oldShader') return 1;
+    if (state.mode === 'newBlur') return 2;
+    return 3;
   }
 
   function syncUi() {
-    document.getElementById('btnBroken').classList.toggle('active', state.mode === 'old');
-    document.getElementById('btnNew').classList.toggle('active', state.mode === 'new');
+    document.getElementById('btnOldShader').classList.toggle('active', state.mode === 'oldShader');
+    document.getElementById('btnNewShader').classList.toggle('active', state.mode === 'newShader');
+    document.getElementById('btnOldBlur').classList.toggle('active', state.mode === 'oldBlur');
+    document.getElementById('btnNewBlur').classList.toggle('active', state.mode === 'newBlur');
+    document.getElementById('btnFlat').classList.toggle('active', state.scene === 'flat');
+    document.getElementById('btnCards').classList.toggle('active', state.scene === 'cards');
     document.getElementById('btnLight').classList.toggle('active', state.theme === 'light');
     document.getElementById('btnDark').classList.toggle('active', state.theme === 'dark');
-    document.getElementById('chkFullscreen').checked = state.simulateFullScreen;
-    document.getElementById('chkSuperellipse').checked = state.superellipse;
-    document.getElementById('chkShowScrim').checked = state.showScrim;
+
+    const isBlur = state.mode === 'newBlur' || state.mode === 'oldBlur';
+    document.getElementById('rowBlurSigma').classList.toggle('dimmed', !isBlur);
+    document.querySelectorAll('.shader-only').forEach((el) => el.classList.toggle('dimmed', isBlur));
 
     document.getElementById('slScroll').value = state.scrollY;
+    document.getElementById('slBlurSigma').value = state.blurSigma;
     document.getElementById('slRefraction').value = state.refractionPx;
     document.getElementById('slBevel').value = state.bevelPx;
     document.getElementById('slBlur').value = state.blurPx;
@@ -974,6 +1148,7 @@
     document.getElementById('slTint').value = state.tintAlpha;
 
     document.getElementById('valScroll').textContent = `${state.scrollY} px`;
+    document.getElementById('valBlurSigma').textContent = `${Number(state.blurSigma).toFixed(1)} px`;
     document.getElementById('valRefraction').textContent = `${Number(state.refractionPx).toFixed(2)} px`;
     document.getElementById('valBevel').textContent = `${Number(state.bevelPx).toFixed(1)} px`;
     document.getElementById('valBlur').textContent = `${Number(state.blurPx).toFixed(1)} px`;
@@ -981,9 +1156,21 @@
     document.getElementById('valRim').textContent = `${Number(state.rimIntensity).toFixed(2)}`;
     document.getElementById('valTint').textContent = `${Number(state.tintAlpha).toFixed(2)}`;
 
-    const modeLabel = state.mode === 'old' ? 'Old v0.1.3 (Broken)' : 'Physical Glass';
-    const themeLabel = state.theme === 'dark' ? 'Dark' : 'Light';
-    statusTag.textContent = `${modeLabel} · ${themeLabel}`;
+    const labels = {
+      newShader: 'New Shader',
+      oldShader: 'Old Shader',
+      newBlur: 'New Blur',
+      oldBlur: 'Old Blur',
+    };
+    statusTag.textContent = `${labels[state.mode]} · ${state.scene === 'flat' ? 'Flat' : 'Cards'} · ${state.theme === 'dark' ? 'Dark' : 'Light'}`;
+
+    const notes = {
+      oldShader: '<strong>Old Shader (v0.1.4)：</strong>① <code>n=4</code> SDF 与胶囊裁切边不重合（45° 角掐断）；② 阴影先于 <code>BackdropFilter</code> 绘制导致内胆发灰；③ 粗白边硬截断 <code>#FFFFFF</code>；④ 蓝球底色盖住高光产生淡紫内环。',
+      newShader: '<strong>New Shader (Refined)：</strong>统一 <code>n=2</code> 胶囊 SDF、外部镂空投影、细窄 Fresnel 边 + Screen 混合、蓝球先染色后叠高光 + 同心 <code>StadiumBorder</code>。',
+      oldBlur: '<strong>Old Blur (v0.1.4)：</strong>① Scrim (<code>0.54→0.84</code>) + 表层白雾 (<code>0.76→0.56</code>) 双重叠加，底图几乎透不出；② <code>BoxShadow</code> 被模糊进玻璃内部；③ 蓝球 <code>0.95→0.80</code> 实色白做无效模糊；④ 方框感选中胶囊。',
+      newBlur: '<strong>New Blur (Refined)：</strong>① 外部镂空投影绝不发灰；② 柔和 Scrim (<code>0.18→0.36</code>) + 通透磨砂染色 (<code>0.51→0.38</code>)；③ <code>sigma=15</code> + <code>TileMode.clamp</code>；④ 蓝球通透 <code>0.84→0.72</code> + 同心胶囊选中态。',
+    };
+    modeNote.innerHTML = notes[state.mode];
     updateDartSnippet();
   }
 
@@ -994,16 +1181,16 @@
     gl.viewport(0, 0, W, H);
     gl.useProgram(prog);
     uploadCanvas(0, bgTex, bgCanvas);
-    uploadCanvas(1, fgTex, fgCanvas);
+    uploadCanvas(1, blurBgTex, blurBgCanvas);
+    uploadCanvas(2, fgTex, fgCanvas);
 
     gl.uniform1i(uniforms.bg, 0);
-    gl.uniform1i(uniforms.fg, 1);
+    gl.uniform1i(uniforms.blurBg, 1);
+    gl.uniform1i(uniforms.fg, 2);
     gl.uniform2f(uniforms.screen, W, H);
     gl.uniform4f(uniforms.pill, PILL.x * DPR, PILL.y * DPR, PILL.w * DPR, PILL.h * DPR);
     gl.uniform4f(uniforms.orb, ORB.x * DPR, ORB.y * DPR, ORB.w * DPR, ORB.h * DPR);
-    gl.uniform1i(uniforms.mode, state.mode === 'old' ? 1 : 0);
-    gl.uniform1i(uniforms.simFull, state.simulateFullScreen ? 1 : 0);
-    gl.uniform1f(uniforms.superN, state.superellipse ? 4.0 : 2.0);
+    gl.uniform1i(uniforms.mode, modeInt());
     gl.uniform1f(uniforms.isDark, state.theme === 'dark' ? 1.0 : 0.0);
     gl.uniform1f(uniforms.refractionPx, state.refractionPx * DPR);
     gl.uniform1f(uniforms.bevelPx, state.bevelPx * DPR);
@@ -1015,32 +1202,39 @@
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-    // 2.5× zoom crop around dock area
     zoomCtx.imageSmoothingEnabled = false;
     zoomCtx.clearRect(0, 0, zoomCanvas.width, zoomCanvas.height);
-    const srcY = (PILL.y - 18) * DPR;
-    const srcH = 100 * DPR;
-    zoomCtx.drawImage(glCanvas, 0, srcY, W, srcH, 0, 0, zoomCanvas.width, zoomCanvas.height);
+    zoomCtx.drawImage(glCanvas, 0, (PILL.y - 18) * DPR, W, 98 * DPR, 0, 0, zoomCanvas.width, zoomCanvas.height);
 
     syncUi();
   }
 
-  // Bind controls
-  document.getElementById('btnBroken').onclick = () => { state.mode = 'old'; render(); };
-  document.getElementById('btnNew').onclick = () => { state.mode = 'new'; render(); };
+  document.getElementById('btnOldShader').onclick = () => { state.mode = 'oldShader'; render(); };
+  document.getElementById('btnNewShader').onclick = () => {
+    state.mode = 'newShader';
+    state.tintAlpha = state.theme === 'dark' ? 0.36 : 0.26;
+    render();
+  };
+  document.getElementById('btnOldBlur').onclick = () => { state.mode = 'oldBlur'; render(); };
+  document.getElementById('btnNewBlur').onclick = () => {
+    state.mode = 'newBlur';
+    state.tintAlpha = state.theme === 'dark' ? 0.50 : 0.45;
+    render();
+  };
+  document.getElementById('btnFlat').onclick = () => { state.scene = 'flat'; render(); };
+  document.getElementById('btnCards').onclick = () => { state.scene = 'cards'; render(); };
   document.getElementById('btnLight').onclick = () => {
     state.theme = 'light';
-    if (state.mode === 'new' && state.tintAlpha === 0.36) state.tintAlpha = 0.28;
+    if (state.mode === 'newShader') state.tintAlpha = 0.26;
+    if (state.mode === 'newBlur') state.tintAlpha = 0.45;
     render();
   };
   document.getElementById('btnDark').onclick = () => {
     state.theme = 'dark';
-    if (state.mode === 'new' && state.tintAlpha === 0.28) state.tintAlpha = 0.36;
+    if (state.mode === 'newShader') state.tintAlpha = 0.36;
+    if (state.mode === 'newBlur') state.tintAlpha = 0.50;
     render();
   };
-  document.getElementById('chkFullscreen').onchange = (e) => { state.simulateFullScreen = e.target.checked; render(); };
-  document.getElementById('chkSuperellipse').onchange = (e) => { state.superellipse = e.target.checked; render(); };
-  document.getElementById('chkShowScrim').onchange = (e) => { state.showScrim = e.target.checked; render(); };
 
   const bindRange = (id, key) => {
     document.getElementById(id).oninput = (e) => {
@@ -1049,6 +1243,7 @@
     };
   };
   bindRange('slScroll', 'scrollY');
+  bindRange('slBlurSigma', 'blurSigma');
   bindRange('slRefraction', 'refractionPx');
   bindRange('slBevel', 'bevelPx');
   bindRange('slBlur', 'blurPx');
@@ -1063,7 +1258,6 @@
     };
   });
 
-  // Programmatic helper for inspection
   window.__lab = {
     getState: () => ({ ...state }),
     setState: (patch) => { Object.assign(state, patch); render(); return { ...state }; },
