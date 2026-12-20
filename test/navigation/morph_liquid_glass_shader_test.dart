@@ -45,7 +45,7 @@ void main() {
         cornerRatio: 0.5,
         refraction: 12.0,
         dispersion: 1.4,
-        rimIntensity: 0.44,
+        rimIntensity: 0.42,
         isRtl: false,
         isDark: true,
         useSuperellipse: true,
@@ -159,5 +159,57 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'cupertino blur mode renders hollow shadow and rim CustomPaint cleanly in light and dark',
+      (tester) async {
+    for (final brightness in Brightness.values) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(
+            useMaterial3: true,
+            brightness: brightness,
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xFF007AFF),
+              brightness: brightness,
+            ),
+            extensions: const <ThemeExtension<dynamic>>[
+              MorphNavThemeData(
+                style: MorphUiStyle.cupertino,
+                glassEffect: MorphGlassEffect.blur,
+                enableHaptics: false,
+              ),
+            ],
+          ),
+          home: Scaffold(
+            extendBody: true,
+            body: const SizedBox.expand(),
+            bottomNavigationBar: MorphFloatingNavBar(
+              destinations: _destinations,
+              selectedIndex: 1,
+              onDestinationSelected: (_) {},
+              action: MorphNavAction(
+                icon: Icons.add,
+                tooltip: 'Add',
+                prominence: MorphNavActionProminence.primary,
+                onPressed: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(BackdropGroup), findsOneWidget);
+      expect(find.byType(BackdropFilter), findsNWidgets(2));
+      // Each MorphGlassSurface mounts both hollow-shadow and top-layer rim painters.
+      final glassPaints = find.descendant(
+        of: find.byType(MorphGlassSurface),
+        matching: find.byType(CustomPaint),
+      );
+      expect(glassPaints, findsAtLeastNWidgets(2));
+    }
   });
 }

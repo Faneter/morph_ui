@@ -7,11 +7,12 @@ void main() {
     const data = MorphNavThemeData();
     expect(data.style, MorphUiStyle.material);
     expect(data.glassEffect, MorphGlassEffect.blur);
+    expect(data.blurSigma, 15.0);
     expect(data.shaderRefraction, 6.0);
     expect(data.shaderBevelWidth, 12.0);
     expect(data.shaderBlurRadius, 3.0);
     expect(data.shaderDispersion, 0.7);
-    expect(data.shaderRimIntensity, 0.44);
+    expect(data.shaderRimIntensity, 0.42);
     expect(data.useSuperellipse, isTrue);
     expect(data.scrollBehavior, MorphNavScrollBehavior.none);
     expect(data.barHeight, 60.0);
