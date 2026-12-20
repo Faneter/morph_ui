@@ -25,6 +25,7 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
 
   MorphUiStyle _style = MorphUiStyle.cupertino;
   MorphGlassEffect _glassEffect = MorphGlassEffect.blur;
+  bool _enableDropletLens = true;
   MorphNavScrollBehavior _scrollBehavior = MorphNavScrollBehavior.compact;
   bool _useSuperellipse = true;
   bool _rtlPreview = false;
@@ -100,6 +101,7 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
         MorphNavThemeData(
           style: _style,
           glassEffect: _glassEffect,
+          enableDropletLens: _enableDropletLens,
           useSuperellipse: _useSuperellipse,
           scrollBehavior: _scrollBehavior,
         ),
@@ -212,6 +214,7 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
                   controller: _scrollControllers[tabIndex],
                   style: _style,
                   glassEffect: _glassEffect,
+                  enableDropletLens: _enableDropletLens,
                   scrollBehavior: _scrollBehavior,
                   useSuperellipse: _useSuperellipse,
                   rtlPreview: _rtlPreview,
@@ -220,6 +223,8 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
                   seedIndex: _seedIndex,
                   onStyleChanged: (s) => setState(() => _style = s),
                   onGlassEffectChanged: (g) => setState(() => _glassEffect = g),
+                  onDropletLensChanged: (v) =>
+                      setState(() => _enableDropletLens = v),
                   onScrollBehaviorChanged: (b) =>
                       setState(() => _scrollBehavior = b),
                   onSuperellipseChanged: (v) =>
@@ -323,6 +328,7 @@ class _ControlsTab extends StatelessWidget {
     required this.controller,
     required this.style,
     required this.glassEffect,
+    required this.enableDropletLens,
     required this.scrollBehavior,
     required this.useSuperellipse,
     required this.rtlPreview,
@@ -331,6 +337,7 @@ class _ControlsTab extends StatelessWidget {
     required this.seedIndex,
     required this.onStyleChanged,
     required this.onGlassEffectChanged,
+    required this.onDropletLensChanged,
     required this.onScrollBehaviorChanged,
     required this.onSuperellipseChanged,
     required this.onRtlChanged,
@@ -342,6 +349,7 @@ class _ControlsTab extends StatelessWidget {
   final ScrollController controller;
   final MorphUiStyle style;
   final MorphGlassEffect glassEffect;
+  final bool enableDropletLens;
   final MorphNavScrollBehavior scrollBehavior;
   final bool useSuperellipse;
   final bool rtlPreview;
@@ -350,6 +358,7 @@ class _ControlsTab extends StatelessWidget {
   final int seedIndex;
   final ValueChanged<MorphUiStyle> onStyleChanged;
   final ValueChanged<MorphGlassEffect> onGlassEffectChanged;
+  final ValueChanged<bool> onDropletLensChanged;
   final ValueChanged<MorphNavScrollBehavior> onScrollBehaviorChanged;
   final ValueChanged<bool> onSuperellipseChanged;
   final ValueChanged<bool> onRtlChanged;
@@ -408,6 +417,15 @@ class _ControlsTab extends StatelessWidget {
           ],
           selected: <MorphGlassEffect>{glassEffect},
           onSelectionChanged: (s) => onGlassEffectChanged(s.first),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Liquid Droplet Lens (Route B)'),
+          subtitle: const Text(
+            'Overflowing refractive droplet on press/drag in shader mode',
+          ),
+          value: enableDropletLens,
+          onChanged: onDropletLensChanged,
         ),
         const SizedBox(height: 20),
         Text('Action Island Mode', style: textTheme.titleMedium),
