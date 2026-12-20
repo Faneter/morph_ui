@@ -96,8 +96,11 @@ void main() {
   vec2 p = localPx - halfSize;
 
   float minSide = max(min(widgetSize.x, widgetSize.y), 1.0);
-  float rPx = clamp(u_corner_ratio, 0.0, 0.5) * minSide;
-  float n = max(u_superellipse_n, 2.0);
+  float rRatio = clamp(u_corner_ratio, 0.0, 0.5);
+  float rPx = rRatio * minSide;
+  // Full capsules (2r ~= h) and circles use semicircular ends (n = 2.0),
+  // matching Flutter's ClipRSuperellipse / ClipOval with zero 45-deg mismatch.
+  float n = rRatio >= 0.48 ? 2.0 : max(u_superellipse_n, 2.0);
   float sd = superSdfPx(p, halfSize, rPx, n);
 
   const float eps = 1.0;
@@ -134,16 +137,19 @@ void main() {
     color = vec3(rCh, color.g, bCh);
   }
 
-  // Glossy dual-edge Fresnel specular rim highlight (mirrors under RTL).
-  vec2 lightDir = normalize(vec2(u_light_dir_x * 0.65, -0.76));
+  // Thin silky Fresnel bevel highlight blended with soft screen blend
+  // (avoids thick chalky #FFFFFF clipping on light flat backgrounds).
+  vec2 lightDir = normalize(vec2(u_light_dir_x * 0.62, -0.78));
   float keyLight = max(dot(normal, lightDir), 0.0);
-  float bounceLight = max(dot(normal, -lightDir), 0.0) * 0.55;
-  float outerLip = smoothstep(0.55, 1.0, t);
-  float innerGlow = pow(t, 3.0) * 0.16;
-  float spec = (outerLip * (0.25 + 0.75 * (keyLight + bounceLight)) + innerGlow) *
+  float bounceLight = max(dot(normal, -lightDir), 0.0) * 0.52;
+  float outerLip = smoothstep(0.76, 1.0, t);
+  float microBevel =
+      smoothstep(0.35, 0.92, t) * (1.0 - smoothstep(0.92, 1.0, t)) * 0.14;
+  float specAmt =
+      (outerLip * (0.28 + 0.72 * (keyLight + bounceLight)) + microBevel) *
       u_rim_intensity *
-      mix(1.0, 0.72, u_is_dark);
-
-  color = clamp(color + vec3(spec), 0.0, 1.0);
-  frag_color = vec4(color, frosted.a);
+      mix(0.78, 0.62, u_is_dark);
+  vec3 specCol = clamp(vec3(specAmt), 0.0, 0.85);
+  color = 1.0 - (1.0 - color) * (1.0 - specCol);
+  frag_color = vec4(clamp(color, 0.0, 1.0), frosted.a);
 }

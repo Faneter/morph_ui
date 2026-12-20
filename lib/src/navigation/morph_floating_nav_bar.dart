@@ -386,12 +386,12 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
                         bg.withValues(alpha: 0.0),
                         bg.withValues(
                           alpha: isCupertino
-                              ? (usingLiquidShader ? 0.10 : 0.54)
+                              ? (usingLiquidShader ? 0.10 : 0.18)
                               : 0.70,
                         ),
                         bg.withValues(
                           alpha: isCupertino
-                              ? (usingLiquidShader ? 0.26 : 0.84)
+                              ? (usingLiquidShader ? 0.24 : 0.36)
                               : 0.90,
                         ),
                       ],
@@ -431,7 +431,6 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     required bool usingLiquidShader,
   }) {
     final pillRadius = BorderRadius.circular(barHeight / 2);
-    final indicatorRadius = BorderRadius.circular((barHeight - 8) / 2);
 
     final Decoration pillDecoration;
     if (isCupertino) {
@@ -441,49 +440,42 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
         colors: usingLiquidShader
             ? (isDark
                 ? <Color>[
-                    Colors.white.withValues(alpha: 0.28),
-                    Colors.white.withValues(alpha: 0.16),
+                    Colors.white.withValues(alpha: 0.22),
+                    Colors.white.withValues(alpha: 0.10),
                   ]
                 : <Color>[
-                    Colors.white.withValues(alpha: 0.58),
-                    Colors.white.withValues(alpha: 0.34),
+                    Colors.white.withValues(alpha: 0.72),
+                    Colors.white.withValues(alpha: 0.48),
                   ])
             : (isDark
                 ? <Color>[
-                    Colors.white.withValues(alpha: 0.22),
+                    Colors.white.withValues(alpha: 0.24),
                     Colors.white.withValues(alpha: 0.12),
                   ]
                 : <Color>[
-                    Colors.white.withValues(alpha: 0.92),
-                    Colors.white.withValues(alpha: 0.72),
+                    Colors.white.withValues(alpha: 0.76),
+                    Colors.white.withValues(alpha: 0.52),
                   ]),
       );
       final side = BorderSide(
-        color: Colors.white.withValues(alpha: isDark ? 0.24 : 0.94),
+        color: Colors.white.withValues(alpha: isDark ? 0.22 : 0.86),
         width: 0.7,
       );
       final shadows = <BoxShadow>[
         BoxShadow(
-          color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.08),
-          blurRadius: 8,
-          offset: const Offset(0, 2),
+          color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.05),
+          blurRadius: 5,
+          offset: const Offset(0, 1),
         ),
       ];
-      pillDecoration = navTheme.useSuperellipse
-          ? ShapeDecoration(
-              shape: RoundedSuperellipseBorder(
-                borderRadius: indicatorRadius,
-                side: side,
-              ),
-              gradient: gradient,
-              shadows: shadows,
-            )
-          : BoxDecoration(
-              borderRadius: BorderRadius.circular(999),
-              gradient: gradient,
-              border: Border.fromBorderSide(side),
-              boxShadow: shadows,
-            );
+      // Concentric stadium pill matches the outer capsule's semicircular ends
+      // without the boxy sticker feel of a short-aspect superellipse.
+      pillDecoration = BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        gradient: gradient,
+        border: Border.fromBorderSide(side),
+        boxShadow: shadows,
+      );
     } else {
       pillDecoration = BoxDecoration(
         color: cs.secondaryContainer,
@@ -729,21 +721,16 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
 
     if (isPrimary) {
       iconColor = isCupertino ? cs.onPrimary : cs.onPrimaryContainer;
-      cupertinoGradient = usingLiquidShader
-          ? <Color>[
-              cs.primary.withValues(alpha: action.enabled ? 0.88 : 0.42),
-              cs.primary.withValues(alpha: action.enabled ? 0.72 : 0.30),
-            ]
-          : <Color>[
-              cs.primary.withValues(alpha: action.enabled ? 0.95 : 0.45),
-              cs.primary.withValues(alpha: action.enabled ? 0.80 : 0.35),
-            ];
-      cupertinoBorder = Colors.white.withValues(alpha: isDark ? 0.28 : 0.48);
+      cupertinoGradient = <Color>[
+        cs.primary.withValues(alpha: action.enabled ? 0.84 : 0.42),
+        cs.primary.withValues(alpha: action.enabled ? 0.72 : 0.30),
+      ];
+      cupertinoBorder = Colors.white.withValues(alpha: isDark ? 0.34 : 0.46);
       cupertinoShadows = <BoxShadow>[
         BoxShadow(
-          color: cs.primary.withValues(alpha: isDark ? 0.42 : 0.28),
-          blurRadius: 18,
-          offset: const Offset(0, 6),
+          color: cs.primary.withValues(alpha: isDark ? 0.40 : 0.24),
+          blurRadius: 16,
+          offset: const Offset(0, 5),
         ),
       ];
       materialBg = action.enabled
@@ -771,19 +758,19 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
                 ])
           : (isDark
               ? <Color>[
-                  cs.primary.withValues(alpha: action.enabled ? 0.72 : 0.36),
-                  cs.primary.withValues(alpha: action.enabled ? 0.48 : 0.24),
+                  cs.primary.withValues(alpha: action.enabled ? 0.56 : 0.30),
+                  cs.primary.withValues(alpha: action.enabled ? 0.40 : 0.22),
                 ]
               : <Color>[
-                  Colors.white.withValues(alpha: 0.80),
-                  Colors.white.withValues(alpha: 0.58),
+                  Colors.white.withValues(alpha: 0.52),
+                  Colors.white.withValues(alpha: 0.38),
                 ]);
-      cupertinoBorder = Colors.white.withValues(alpha: isDark ? 0.26 : 0.90);
+      cupertinoBorder = Colors.white.withValues(alpha: isDark ? 0.26 : 0.78);
       cupertinoShadows = <BoxShadow>[
         BoxShadow(
-          color: Colors.black.withValues(alpha: isDark ? 0.42 : 0.13),
-          blurRadius: 18,
-          offset: const Offset(0, 6),
+          color: Colors.black.withValues(alpha: isDark ? 0.42 : 0.10),
+          blurRadius: 16,
+          offset: const Offset(0, 5),
         ),
       ];
       materialBg = action.enabled
@@ -855,6 +842,7 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
         style: widget.style,
         blurSigma: navTheme.blurSigma,
         isCircle: true,
+        suppressShaderRim: isPrimary,
         materialColor: materialBg,
         materialBorderSide: materialSide,
         materialElevation: materialElevation,
