@@ -25,7 +25,7 @@ void main() {
     MorphLiquidGlassShader.debugReset();
   });
 
-  test('liquid_glass.frag compiles, loads, and accepts uniform slots 2..14',
+  test('liquid_glass.frag compiles, loads, and accepts uniform slots 2..16',
       () async {
     final program = await MorphLiquidGlassShader.prewarm();
     expect(program, isNotNull);
@@ -39,19 +39,42 @@ void main() {
     final shader = program!.fragmentShader();
     addTearDown(shader.dispose);
 
+    // Dock / orb mode (magnification 0.0)
     expect(
       () => MorphLiquidGlassShader.configureShader(
         shader,
         cornerRatio: 0.5,
-        refraction: 12.0,
+        refraction: 17.0,
         dispersion: 1.4,
         rimIntensity: 0.42,
         isRtl: false,
         isDark: true,
         useSuperellipse: true,
         blurRadius: 6.0,
-        bevelWidth: 24.0,
+        bevelWidth: 28.0,
         widgetRect: const Rect.fromLTWH(24.0, 1500.0, 600.0, 120.0),
+        saturation: 1.24,
+        magnification: 0.0,
+      ),
+      returnsNormally,
+    );
+
+    // Route B droplet lens mode (blurRadius 0.0, magnification 0.098)
+    expect(
+      () => MorphLiquidGlassShader.configureShader(
+        shader,
+        cornerRatio: 0.5,
+        refraction: 15.2,
+        dispersion: 1.4,
+        rimIntensity: 0.55,
+        isRtl: true,
+        isDark: false,
+        useSuperellipse: true,
+        blurRadius: 0.0,
+        bevelWidth: 26.0,
+        widgetRect: const Rect.fromLTWH(180.0, 1488.0, 260.0, 152.0),
+        saturation: 1.24,
+        magnification: 0.098,
       ),
       returnsNormally,
     );

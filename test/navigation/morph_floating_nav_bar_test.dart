@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -505,5 +507,108 @@ void main() {
     final dockCenter = tester.getCenter(find.byType(MorphGlassSurface).first);
     final orbCenter = tester.getCenter(find.byTooltip('Add'));
     expect(dockCenter.dx, greaterThan(orbCenter.dx));
+  });
+
+  testWidgets(
+      'cupertino press-lift and rubber-band edge drag settle cleanly without errors',
+      (tester) async {
+    final selected = <int>[];
+    await tester.pumpWidget(
+      _wrap(
+        style: MorphUiStyle.cupertino,
+        child: MorphFloatingNavBar(
+          destinations: _destinations,
+          selectedIndex: 0,
+          onDestinationSelected: selected.add,
+          action: MorphNavAction(
+            icon: Icons.add,
+            tooltip: 'Add',
+            onPressed: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final dockRect = tester.getRect(find.byType(MorphGlassSurface).first);
+    final gesture = await tester.startGesture(
+      Offset(dockRect.left + 40, dockRect.center.dy),
+    );
+    await tester.pump(const Duration(milliseconds: 60));
+
+    // Drag well past the right boundary to exercise hyperbolic rubber-band overscroll.
+    await gesture.moveTo(Offset(dockRect.right + 80, dockRect.center.dy));
+    await tester.pump(const Duration(milliseconds: 120));
+    await gesture.moveBy(const Offset(4, 0));
+    await tester.pump(const Duration(milliseconds: 80));
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(selected, <int>[2]);
+  });
+
+  testWidgets(
+      'Route B droplet mounts a 3rd BackdropFilter only while pressed and unmounts on settle',
+      (tester) async {
+    await tester.runAsync(() => MorphLiquidGlassShader.prewarm());
+    MorphLiquidGlassShader.debugIsSupportedOverride = true;
+    MorphLiquidGlassShader.debugFilterBuilderOverride =
+        (_) => ui.ImageFilter.blur(sigmaX: 1.0, sigmaY: 1.0);
+    addTearDown(MorphLiquidGlassShader.debugReset);
+
+    Widget buildHost({required bool enableDropletLens}) {
+      return MaterialApp(
+        theme: ThemeData(
+          useMaterial3: true,
+          extensions: <ThemeExtension<dynamic>>[
+            MorphNavThemeData(
+              style: MorphUiStyle.cupertino,
+              glassEffect: MorphGlassEffect.shader,
+              enableDropletLens: enableDropletLens,
+              enableHaptics: false,
+            ),
+          ],
+        ),
+        home: Scaffold(
+          extendBody: true,
+          body: const SizedBox.expand(),
+          bottomNavigationBar: MorphFloatingNavBar(
+            destinations: _destinations,
+            selectedIndex: 1,
+            onDestinationSelected: (_) {},
+            action: MorphNavAction(
+              icon: Icons.add,
+              tooltip: 'Add',
+              onPressed: () {},
+            ),
+          ),
+        ),
+      );
+    }
+
+    await tester.pumpWidget(buildHost(enableDropletLens: true));
+    await tester.pumpAndSettle();
+    expect(find.byType(BackdropFilter), findsNWidgets(2));
+
+    final dockCenter = tester.getCenter(find.byType(MorphGlassSurface).first);
+    final gesture = await tester.startGesture(dockCenter);
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(find.byType(BackdropFilter), findsNWidgets(3));
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(find.byType(BackdropFilter), findsNWidgets(2));
+
+    // When disabled (Route A), stays at 2 BackdropFilters even while pressed.
+    await tester.pumpWidget(buildHost(enableDropletLens: false));
+    await tester.pumpAndSettle();
+    final gestureA = await tester.startGesture(dockCenter);
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(find.byType(BackdropFilter), findsNWidgets(2));
+    await gestureA.up();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

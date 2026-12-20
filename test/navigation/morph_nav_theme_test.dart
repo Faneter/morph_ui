@@ -8,11 +8,13 @@ void main() {
     expect(data.style, MorphUiStyle.material);
     expect(data.glassEffect, MorphGlassEffect.blur);
     expect(data.blurSigma, 15.0);
-    expect(data.shaderRefraction, 6.0);
-    expect(data.shaderBevelWidth, 12.0);
+    expect(data.shaderRefraction, 8.5);
+    expect(data.shaderBevelWidth, 14.0);
     expect(data.shaderBlurRadius, 3.0);
     expect(data.shaderDispersion, 0.7);
     expect(data.shaderRimIntensity, 0.42);
+    expect(data.shaderSaturation, 1.24);
+    expect(data.enableDropletLens, isTrue);
     expect(data.useSuperellipse, isTrue);
     expect(data.scrollBehavior, MorphNavScrollBehavior.none);
     expect(data.barHeight, 60.0);
@@ -45,6 +47,8 @@ void main() {
       shaderBlurRadius: 2.0,
       shaderDispersion: 1.1,
       shaderRimIntensity: 0.5,
+      shaderSaturation: 1.32,
+      enableDropletLens: false,
       enableHaptics: false,
       railBreakpoint: 720.0,
     );
@@ -62,6 +66,8 @@ void main() {
     expect(updated.shaderBlurRadius, 2.0);
     expect(updated.shaderDispersion, 1.1);
     expect(updated.shaderRimIntensity, 0.5);
+    expect(updated.shaderSaturation, 1.32);
+    expect(updated.enableDropletLens, isFalse);
     expect(updated.enableHaptics, isFalse);
     expect(updated.railBreakpoint, 720.0);
 
@@ -86,6 +92,8 @@ void main() {
       shaderBlurRadius: 2.0,
       shaderDispersion: 0.4,
       shaderRimIntensity: 0.20,
+      shaderSaturation: 1.0,
+      enableDropletLens: false,
       indicatorSpring: SpringDescription(
         mass: 1.0,
         stiffness: 400.0,
@@ -107,6 +115,8 @@ void main() {
       shaderBlurRadius: 6.0,
       shaderDispersion: 1.2,
       shaderRimIntensity: 0.60,
+      shaderSaturation: 1.40,
+      enableDropletLens: true,
       indicatorSpring: SpringDescription(
         mass: 2.0,
         stiffness: 600.0,
@@ -132,6 +142,8 @@ void main() {
     expect(early.shaderBlurRadius, closeTo(3.0, 1e-6));
     expect(early.shaderDispersion, closeTo(0.6, 1e-6));
     expect(early.shaderRimIntensity, closeTo(0.30, 1e-6));
+    expect(early.shaderSaturation, closeTo(1.10, 1e-6));
+    expect(early.enableDropletLens, isFalse);
     expect(early.indicatorSpring.mass, 1.25);
     expect(early.indicatorSpring.stiffness, 450.0);
     expect(early.indicatorSpring.damping, 35.0);
@@ -151,6 +163,8 @@ void main() {
     expect(late.shaderBlurRadius, closeTo(5.0, 1e-6));
     expect(late.shaderDispersion, closeTo(1.0, 1e-6));
     expect(late.shaderRimIntensity, closeTo(0.50, 1e-6));
+    expect(late.shaderSaturation, closeTo(1.30, 1e-6));
+    expect(late.enableDropletLens, isTrue);
     expect(late.indicatorSpring.mass, 1.75);
     expect(late.indicatorSpring.stiffness, 550.0);
     expect(late.indicatorSpring.damping, 45.0);
