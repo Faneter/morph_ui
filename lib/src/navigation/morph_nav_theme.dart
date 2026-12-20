@@ -61,11 +61,13 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
     this.bottomMargin = 10.0,
     this.islandGap = 10.0,
     this.blurSigma = 15.0,
-    this.shaderRefraction = 6.0,
-    this.shaderBevelWidth = 12.0,
+    this.shaderRefraction = 8.5,
+    this.shaderBevelWidth = 14.0,
     this.shaderBlurRadius = 3.0,
     this.shaderDispersion = 0.7,
     this.shaderRimIntensity = 0.42,
+    this.shaderSaturation = 1.24,
+    this.enableDropletLens = true,
     this.indicatorSpring = const SpringDescription(
       mass: 1.0,
       stiffness: 420.0,
@@ -138,6 +140,16 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
   /// [MorphGlassEffect.shader].
   final double shaderRimIntensity;
 
+  /// Luma-preserving backdrop saturation multiplier (`1.0` neutral) used by
+  /// [MorphGlassEffect.shader].
+  final double shaderSaturation;
+
+  /// Whether pressing or dragging the active indicator in Cupertino shader mode
+  /// mounts the on-demand sibling-layer overflowing refractive droplet
+  /// (Route B). Falls back to pure-widget overflow (Route A) when disabled,
+  /// in blur mode, or on backends without shader filters.
+  final bool enableDropletLens;
+
   /// Spring physics controlling the active indicator pill transition and
   /// release snap animation.
   final SpringDescription indicatorSpring;
@@ -184,6 +196,8 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
     double? shaderBlurRadius,
     double? shaderDispersion,
     double? shaderRimIntensity,
+    double? shaderSaturation,
+    bool? enableDropletLens,
     SpringDescription? indicatorSpring,
     bool? enableHaptics,
     double? railBreakpoint,
@@ -208,6 +222,8 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
       shaderBlurRadius: shaderBlurRadius ?? this.shaderBlurRadius,
       shaderDispersion: shaderDispersion ?? this.shaderDispersion,
       shaderRimIntensity: shaderRimIntensity ?? this.shaderRimIntensity,
+      shaderSaturation: shaderSaturation ?? this.shaderSaturation,
+      enableDropletLens: enableDropletLens ?? this.enableDropletLens,
       indicatorSpring: indicatorSpring ?? this.indicatorSpring,
       enableHaptics: enableHaptics ?? this.enableHaptics,
       railBreakpoint: railBreakpoint ?? this.railBreakpoint,
@@ -261,6 +277,10 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
       shaderRimIntensity:
           lerpDouble(shaderRimIntensity, other.shaderRimIntensity, t) ??
               shaderRimIntensity,
+      shaderSaturation:
+          lerpDouble(shaderSaturation, other.shaderSaturation, t) ??
+              shaderSaturation,
+      enableDropletLens: t < 0.5 ? enableDropletLens : other.enableDropletLens,
       indicatorSpring: SpringDescription(
         mass: lerpDouble(indicatorSpring.mass, other.indicatorSpring.mass, t) ??
             indicatorSpring.mass,
@@ -305,6 +325,8 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
         other.shaderBlurRadius == shaderBlurRadius &&
         other.shaderDispersion == shaderDispersion &&
         other.shaderRimIntensity == shaderRimIntensity &&
+        other.shaderSaturation == shaderSaturation &&
+        other.enableDropletLens == enableDropletLens &&
         other.indicatorSpring.mass == indicatorSpring.mass &&
         other.indicatorSpring.stiffness == indicatorSpring.stiffness &&
         other.indicatorSpring.damping == indicatorSpring.damping &&
@@ -332,6 +354,8 @@ class MorphNavThemeData extends ThemeExtension<MorphNavThemeData> {
         shaderBlurRadius,
         shaderDispersion,
         shaderRimIntensity,
+        shaderSaturation,
+        enableDropletLens,
         indicatorSpring.mass,
         indicatorSpring.stiffness,
         indicatorSpring.damping,

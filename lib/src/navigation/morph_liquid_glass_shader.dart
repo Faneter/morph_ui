@@ -19,6 +19,12 @@ class MorphLiquidGlassShader {
   @visibleForTesting
   static bool? debugIsSupportedOverride;
 
+  /// Optional test hook overriding [ui.ImageFilter.shader] creation when
+  /// running widget tests on backends without Impeller (such as Skia).
+  @visibleForTesting
+  static ui.ImageFilter Function(ui.FragmentShader shader)?
+      debugFilterBuilderOverride;
+
   static final _ShaderReadyNotifier _notifier = _ShaderReadyNotifier();
   static ui.FragmentProgram? _program;
   static Future<ui.FragmentProgram?>? _pending;
@@ -70,7 +76,7 @@ class MorphLiquidGlassShader {
   }
 
   /// Writes physical-pixel optical parameters and widget bounds into float
-  /// uniform slots `2..14` (slots `0, 1` are reserved for `u_size`, populated
+  /// uniform slots `2..16` (slots `0, 1` are reserved for `u_size`, populated
   /// automatically by Impeller when used with [ui.ImageFilter.shader]).
   static void configureShader(
     ui.FragmentShader shader, {
@@ -82,8 +88,10 @@ class MorphLiquidGlassShader {
     required bool isDark,
     required bool useSuperellipse,
     double blurRadius = 6.0,
-    double bevelWidth = 24.0,
+    double bevelWidth = 28.0,
     Rect widgetRect = Rect.zero,
+    double saturation = 1.24,
+    double magnification = 0.0,
   }) {
     shader
       ..setFloat(2, cornerRatio.clamp(0.0, 0.5))
@@ -98,7 +106,9 @@ class MorphLiquidGlassShader {
       ..setFloat(11, widgetRect.left)
       ..setFloat(12, widgetRect.top)
       ..setFloat(13, widgetRect.width)
-      ..setFloat(14, widgetRect.height);
+      ..setFloat(14, widgetRect.height)
+      ..setFloat(15, saturation.clamp(0.0, 2.0))
+      ..setFloat(16, magnification.clamp(0.0, 0.25));
   }
 
   /// Creates the single-pass liquid glass [ui.ImageFilter] without wrapping it
@@ -106,6 +116,10 @@ class MorphLiquidGlassShader {
   static ui.ImageFilter buildFilter({
     required ui.FragmentShader shader,
   }) {
+    final override = debugFilterBuilderOverride;
+    if (override != null) {
+      return override(shader);
+    }
     return ui.ImageFilter.shader(
       shader,
       filterQuality: FilterQuality.medium,
@@ -127,6 +141,7 @@ class MorphLiquidGlassShader {
   @visibleForTesting
   static void debugReset() {
     debugIsSupportedOverride = null;
+    debugFilterBuilderOverride = null;
     _program = null;
     _pending = null;
     _loadFailed = false;

@@ -32,9 +32,14 @@ class MorphGlassSurface extends StatefulWidget {
     this.isCircle = false,
     this.blurSigma,
     this.shaderRefraction,
+    this.shaderBevelWidth,
+    this.shaderBlurRadius,
     this.shaderDispersion,
     this.shaderRimIntensity,
+    this.shaderSaturation,
+    this.shaderMagnification = 0.0,
     this.suppressShaderRim = false,
+    this.useBackdropGroup = true,
     this.materialColor,
     this.materialBorderSide,
     this.materialElevation = 3.0,
@@ -67,15 +72,31 @@ class MorphGlassSurface extends StatefulWidget {
   /// Optional override for [MorphNavThemeData.shaderRefraction].
   final double? shaderRefraction;
 
+  /// Optional override for [MorphNavThemeData.shaderBevelWidth].
+  final double? shaderBevelWidth;
+
+  /// Optional override for [MorphNavThemeData.shaderBlurRadius].
+  final double? shaderBlurRadius;
+
   /// Optional override for [MorphNavThemeData.shaderDispersion].
   final double? shaderDispersion;
 
   /// Optional override for [MorphNavThemeData.shaderRimIntensity].
   final double? shaderRimIntensity;
 
+  /// Optional override for [MorphNavThemeData.shaderSaturation].
+  final double? shaderSaturation;
+
+  /// Optional central lens magnification (`0.0..0.25`) passed to the liquid
+  /// glass shader.
+  final double shaderMagnification;
+
   /// Suppresses the shader's internal Fresnel rim highlight so saturated fills
   /// (like a primary CTA orb) rely solely on the top-layer rim painter.
   final bool suppressShaderRim;
+
+  /// Whether blur mode joins an ancestor [BackdropGroup] when available.
+  final bool useBackdropGroup;
 
   /// Background color for [MorphUiStyle.material].
   final Color? materialColor;
@@ -191,7 +212,7 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
       sigmaY: sigma,
       tileMode: TileMode.clamp,
     );
-    final hasGroup = BackdropGroup.of(context) != null;
+    final hasGroup = widget.useBackdropGroup && BackdropGroup.of(context) != null;
     return hasGroup
         ? BackdropFilter.grouped(filter: filter, child: child)
         : BackdropFilter(filter: filter, child: child);
@@ -324,10 +345,13 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
       final dpr = MediaQuery.devicePixelRatioOf(context);
       final refractionPx =
           (widget.shaderRefraction ?? navTheme.shaderRefraction) * dpr;
-      final bevelPx = navTheme.shaderBevelWidth * dpr;
-      final blurPx = navTheme.shaderBlurRadius * dpr;
+      final bevelPx =
+          (widget.shaderBevelWidth ?? navTheme.shaderBevelWidth) * dpr;
+      final blurPx =
+          (widget.shaderBlurRadius ?? navTheme.shaderBlurRadius) * dpr;
       final dispersionPx =
           (widget.shaderDispersion ?? navTheme.shaderDispersion) * dpr;
+      final saturation = widget.shaderSaturation ?? navTheme.shaderSaturation;
       final rimIntensity = widget.suppressShaderRim
           ? 0.0
           : (widget.shaderRimIntensity ?? navTheme.shaderRimIntensity);
@@ -365,6 +389,8 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
             blurRadius: blurPx,
             bevelWidth: bevelPx,
             widgetRect: physicalRect,
+            saturation: saturation,
+            magnification: widget.shaderMagnification,
           );
           final filter = MorphLiquidGlassShader.buildFilter(shader: shader);
           // Standalone BackdropFilter (not grouped) so pill and circular orb

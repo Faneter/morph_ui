@@ -1,6 +1,8 @@
+import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
+import 'dart:ui' as ui show FragmentShader;
 
-import 'package:flutter/physics.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -91,10 +93,37 @@ class MorphFloatingNavBar extends StatefulWidget {
 }
 
 class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   final BackdropKey _backdropKey = BackdropKey();
-  late final AnimationController _indicatorController;
+  final GlobalKey _dockKey = GlobalKey(debugLabel: 'MorphFloatingNavBarDock');
+  final _PhysicsNotifier _physicsNotifier = _PhysicsNotifier();
+  late final Ticker _physicsTicker;
 
+  // Coupled 2nd-order spring physics state.
+  late double _tabPos;
+  double _tabVel = 0.0;
+  late double _targetTabPos;
+  late double _trailPos;
+  double _trailVel = 0.0;
+  double _lift = 0.0;
+  double _liftVel = 0.0;
+  double _targetLift = 0.0;
+  double _overscroll = 0.0;
+  double _overVel = 0.0;
+  double _targetOver = 0.0;
+  Duration? _lastTickElapsed;
+
+  // Active spring stiffness/damping cached from theme for ticker ticks.
+  double _settleStiffness = 420.0;
+  double _settleDamping = 32.0;
+
+  // On-demand sibling-layer refractive droplet shader (Route B).
+  ui.FragmentShader? _dropletShader;
+  Offset _dockGlobalOrigin = Offset.zero;
+  Size _dockSize = Size.zero;
+  bool _dockMeasureScheduled = false;
+
+  int? _activePointerId;
   bool _isDragging = false;
   int? _lastPreviewIndex;
   int? _pressedTab;
@@ -110,18 +139,23 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
   @override
   void initState() {
     super.initState();
-    _indicatorController = AnimationController.unbounded(
-      vsync: this,
-      value: _clampedSelectedIndex.toDouble(),
-    );
+    final initial = _clampedSelectedIndex.toDouble();
+    _tabPos = initial;
+    _targetTabPos = initial;
+    _trailPos = initial;
+    _physicsTicker = createTicker(_onPhysicsTick);
   }
 
   @override
   void didUpdateWidget(covariant MorphFloatingNavBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     final maxIdx = _maxIndex.toDouble();
-    if (_indicatorController.value > maxIdx || _indicatorController.value < 0) {
-      _indicatorController.value = _indicatorController.value.clamp(0.0, maxIdx);
+    if (_tabPos > maxIdx || _tabPos < 0) {
+      _tabPos = _tabPos.clamp(0.0, maxIdx);
+      _trailPos = _tabPos;
+    }
+    if (_targetTabPos > maxIdx || _targetTabPos < 0) {
+      _targetTabPos = _targetTabPos.clamp(0.0, maxIdx);
     }
     final oldTarget = oldWidget.selectedIndex.clamp(
       0,
@@ -135,7 +169,7 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     }
   }
 
-  void _syncShaderListener(bool wantsShader) {
+  void _syncShaderLifecycle(bool wantsShader) {
     if (wantsShader && MorphLiquidGlassShader.isSupported) {
       if (!_listeningToShader) {
         MorphLiquidGlassShader.listenable.addListener(_onShaderReady);
@@ -145,15 +179,45 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
           !MorphLiquidGlassShader.hasFailed) {
         MorphLiquidGlassShader.prewarm();
       }
-    } else if (_listeningToShader) {
-      MorphLiquidGlassShader.listenable.removeListener(_onShaderReady);
-      _listeningToShader = false;
+    } else {
+      if (_listeningToShader) {
+        MorphLiquidGlassShader.listenable.removeListener(_onShaderReady);
+        _listeningToShader = false;
+      }
+      _disposeDropletShader();
     }
+  }
+
+  void _disposeDropletShader() {
+    _dropletShader?.dispose();
+    _dropletShader = null;
   }
 
   void _onShaderReady() {
     if (!mounted) return;
     setState(() {});
+  }
+
+  void _scheduleDockMeasure() {
+    if (_dockMeasureScheduled) return;
+    _dockMeasureScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _dockMeasureScheduled = false;
+      if (!mounted) return;
+      final ro = _dockKey.currentContext?.findRenderObject();
+      if (ro is! RenderBox || !ro.hasSize) return;
+      final origin = ro.localToGlobal(Offset.zero);
+      final size = ro.size;
+      if ((origin.dx - _dockGlobalOrigin.dx).abs() > 0.5 ||
+          (origin.dy - _dockGlobalOrigin.dy).abs() > 0.5 ||
+          (size.width - _dockSize.width).abs() > 0.5 ||
+          (size.height - _dockSize.height).abs() > 0.5) {
+        setState(() {
+          _dockGlobalOrigin = origin;
+          _dockSize = size;
+        });
+      }
+    });
   }
 
   @override
@@ -162,66 +226,220 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
       MorphLiquidGlassShader.listenable.removeListener(_onShaderReady);
       _listeningToShader = false;
     }
-    _indicatorController.dispose();
+    _physicsTicker.dispose();
+    _physicsNotifier.dispose();
+    _disposeDropletShader();
     super.dispose();
+  }
+
+  void _ensurePhysicsRunning() {
+    if (!_physicsTicker.isActive) {
+      _lastTickElapsed = null;
+      _physicsTicker.start();
+    }
+  }
+
+  void _stopPhysicsAndSnap() {
+    if (_physicsTicker.isActive) {
+      _physicsTicker.stop();
+    }
+    _lastTickElapsed = null;
+    _tabPos = _targetTabPos;
+    _tabVel = 0.0;
+    _trailPos = _tabPos;
+    _trailVel = 0.0;
+    _lift = _targetLift;
+    _liftVel = 0.0;
+    _overscroll = _targetOver;
+    _overVel = 0.0;
+    _physicsNotifier.notify();
+  }
+
+  static (double, double) _stepSpring(
+    double value,
+    double velocity,
+    double target,
+    double stiffness,
+    double damping,
+    double dt,
+  ) {
+    final force = (target - value) * stiffness - velocity * damping;
+    final nextVel = velocity + force * dt;
+    final nextVal = value + nextVel * dt;
+    return (nextVal, nextVel);
+  }
+
+  static double _rubberBand(double excess, double limit, double scale) {
+    final a = excess.abs();
+    return excess.sign * limit * (1.0 - 1.0 / (1.0 + a / scale));
+  }
+
+  void _onPhysicsTick(Duration elapsed) {
+    final previous = _lastTickElapsed;
+    _lastTickElapsed = elapsed;
+    final rawDt = previous == null
+        ? 0.016
+        : (elapsed - previous).inMicroseconds / 1000000.0;
+    final totalDt = rawDt.clamp(0.001, 0.064);
+
+    // Sub-step integration guarantees unconditional stability at any refresh rate.
+    const maxSubStep = 0.016;
+    final steps = (totalDt / maxSubStep).ceil().clamp(1, 8);
+    final dt = totalDt / steps;
+
+    final tabK = _isDragging ? 520.0 : _settleStiffness;
+    final tabC = _isDragging ? 34.0 : _settleDamping;
+
+    for (var i = 0; i < steps; i++) {
+      final (nextTab, nextTabVel) =
+          _stepSpring(_tabPos, _tabVel, _targetTabPos, tabK, tabC, dt);
+      _tabPos = nextTab;
+      _tabVel = nextTabVel;
+
+      final (nextTrail, nextTrailVel) =
+          _stepSpring(_trailPos, _trailVel, _tabPos, 195.0, 22.0, dt);
+      _trailPos = nextTrail;
+      _trailVel = nextTrailVel;
+
+      final (nextLift, nextLiftVel) =
+          _stepSpring(_lift, _liftVel, _targetLift, 420.0, 25.0, dt);
+      _lift = nextLift;
+      _liftVel = nextLiftVel;
+
+      final (nextOver, nextOverVel) =
+          _stepSpring(_overscroll, _overVel, _targetOver, 360.0, 24.0, dt);
+      _overscroll = nextOver;
+      _overVel = nextOverVel;
+    }
+
+    final isMoving = _isDragging ||
+        (_tabPos - _targetTabPos).abs() > 0.0015 ||
+        _tabVel.abs() > 0.006 ||
+        (_trailPos - _tabPos).abs() > 0.0015 ||
+        _trailVel.abs() > 0.006 ||
+        (_lift - _targetLift).abs() > 0.002 ||
+        _liftVel.abs() > 0.006 ||
+        (_overscroll - _targetOver).abs() > 0.0015 ||
+        _overVel.abs() > 0.006;
+
+    if (!isMoving) {
+      _stopPhysicsAndSnap();
+      return;
+    }
+    _physicsNotifier.notify();
   }
 
   void _animateIndicatorTo(int target, {double velocity = 0.0}) {
     final disableAnimations =
         mounted && MediaQuery.disableAnimationsOf(context);
-    final targetValue = target.toDouble();
+    final navTheme = MorphNavThemeData.of(context);
+    _settleStiffness = navTheme.indicatorSpring.stiffness;
+    _settleDamping = navTheme.indicatorSpring.damping;
+    _targetTabPos = target.toDouble();
+    _tabVel = velocity;
     if (disableAnimations) {
-      _indicatorController.stop();
-      _indicatorController.value = targetValue;
+      _targetLift = 0.0;
+      _targetOver = 0.0;
+      _stopPhysicsAndSnap();
       return;
     }
-    final spring = MorphNavThemeData.of(context).indicatorSpring;
-    final simulation = SpringSimulation(
-      spring,
-      _indicatorController.value,
-      targetValue,
-      velocity,
-    );
-    _indicatorController.animateWith(simulation);
+    _ensurePhysicsRunning();
   }
 
   bool _hapticsEnabled(BuildContext context) {
     return widget.enableHaptics ?? MorphNavThemeData.of(context).enableHaptics;
   }
 
-  double _fractionFromLocalDx(double dx, double innerWidth, bool isRtl) {
+  double _rawFractionFromLocalDx(double dx, double innerWidth, bool isRtl) {
     if (innerWidth <= 0 || widget.destinations.isEmpty) return 0.0;
     final count = widget.destinations.length;
     final effectiveDx = isRtl ? innerWidth - dx : dx;
     final itemWidth = innerWidth / count;
-    final raw = (effectiveDx - itemWidth / 2) / itemWidth;
-    return raw.clamp(0.0, _maxIndex.toDouble());
+    return (effectiveDx - itemWidth / 2) / itemWidth;
+  }
+
+  void _applyPointerTarget(double raw) {
+    final maxIdx = _maxIndex.toDouble();
+    if (raw < 0.0) {
+      _targetTabPos = 0.0;
+      _targetOver = _rubberBand(raw, 0.16, 0.35);
+    } else if (raw > maxIdx) {
+      _targetTabPos = maxIdx;
+      _targetOver = _rubberBand(raw - maxIdx, 0.16, 0.35);
+    } else {
+      _targetTabPos = raw;
+      _targetOver = 0.0;
+    }
+  }
+
+  void _handlePointerDown(
+    PointerDownEvent event, {
+    required bool isCupertino,
+    required bool disableAnimations,
+  }) {
+    if (!isCupertino || disableAnimations || _activePointerId != null) return;
+    _activePointerId = event.pointer;
+    _targetLift = 1.0;
+    _ensurePhysicsRunning();
+  }
+
+  void _handlePointerUp(PointerUpEvent event) {
+    if (_activePointerId != event.pointer) return;
+    _activePointerId = null;
+    if (!_isDragging) {
+      _targetLift = 0.0;
+      _targetOver = 0.0;
+      _ensurePhysicsRunning();
+    }
+  }
+
+  void _handlePointerCancel(PointerCancelEvent event) {
+    if (_activePointerId != null && _activePointerId != event.pointer) return;
+    _activePointerId = null;
+    _targetLift = 0.0;
+    _targetOver = 0.0;
+    if (_isDragging) {
+      _handleDragCancel();
+    } else {
+      _ensurePhysicsRunning();
+    }
   }
 
   void _handleDragStart(
     DragStartDetails details,
     double innerWidth,
     bool isRtl,
+    bool disableAnimations,
   ) {
-    _indicatorController.stop();
-    final frac = _fractionFromLocalDx(details.localPosition.dx, innerWidth, isRtl);
-    final preview = frac.round().clamp(0, _maxIndex);
-    _indicatorController.value = frac;
+    final raw =
+        _rawFractionFromLocalDx(details.localPosition.dx, innerWidth, isRtl);
+    _applyPointerTarget(raw);
+    final preview = _targetTabPos.round().clamp(0, _maxIndex);
     setState(() {
       _isDragging = true;
       _lastPreviewIndex = preview;
       _pressedTab = null;
     });
+    if (disableAnimations) {
+      _targetLift = 0.0;
+      _targetOver = 0.0;
+      _stopPhysicsAndSnap();
+    } else {
+      _targetLift = 1.0;
+      _ensurePhysicsRunning();
+    }
   }
 
   void _handleDragUpdate(
     DragUpdateDetails details,
     double innerWidth,
     bool isRtl,
+    bool disableAnimations,
   ) {
-    final frac = _fractionFromLocalDx(details.localPosition.dx, innerWidth, isRtl);
-    _indicatorController.value = frac;
-    final preview = frac.round().clamp(0, _maxIndex);
+    final raw =
+        _rawFractionFromLocalDx(details.localPosition.dx, innerWidth, isRtl);
+    _applyPointerTarget(raw);
+    final preview = _targetTabPos.round().clamp(0, _maxIndex);
     if (preview != _lastPreviewIndex) {
       if (_hapticsEnabled(context)) {
         HapticFeedback.selectionClick();
@@ -229,6 +447,13 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
       setState(() {
         _lastPreviewIndex = preview;
       });
+    }
+    if (disableAnimations) {
+      _targetLift = 0.0;
+      _targetOver = 0.0;
+      _stopPhysicsAndSnap();
+    } else {
+      _ensurePhysicsRunning();
     }
   }
 
@@ -240,7 +465,7 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     if (!_isDragging) return;
     final count = widget.destinations.length;
     final itemWidth = count > 0 ? innerWidth / count : 0.0;
-    final currentFrac = _indicatorController.value.clamp(0.0, _maxIndex.toDouble());
+    final currentFrac = _targetTabPos.clamp(0.0, _maxIndex.toDouble());
     final rawVelocity = details.primaryVelocity ?? 0.0;
     final signedVelocityPx = isRtl ? -rawVelocity : rawVelocity;
     final velocityInItems = itemWidth > 0 ? signedVelocityPx / itemWidth : 0.0;
@@ -248,6 +473,9 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
         (currentFrac + velocityInItems * 0.06).clamp(0.0, _maxIndex.toDouble());
     final target = projected.round().clamp(0, _maxIndex);
 
+    _activePointerId = null;
+    _targetLift = 0.0;
+    _targetOver = 0.0;
     setState(() {
       _isDragging = false;
       _lastPreviewIndex = null;
@@ -261,13 +489,17 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
   }
 
   void _handleDragCancel() {
-    if (!_isDragging) return;
     final target = _clampedSelectedIndex;
-    setState(() {
-      _isDragging = false;
-      _lastPreviewIndex = null;
-      _pressedTab = null;
-    });
+    _activePointerId = null;
+    _targetLift = 0.0;
+    _targetOver = 0.0;
+    if (_isDragging) {
+      setState(() {
+        _isDragging = false;
+        _lastPreviewIndex = null;
+        _pressedTab = null;
+      });
+    }
     _animateIndicatorTo(target);
   }
 
@@ -302,7 +534,9 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     final isCupertino = isMorphCupertino(context, override: widget.style);
     final wantsLiquidShader = isCupertino &&
         navTheme.glassEffect == MorphGlassEffect.shader;
-    _syncShaderListener(wantsLiquidShader);
+    _syncShaderLifecycle(wantsLiquidShader);
+    _settleStiffness = navTheme.indicatorSpring.stiffness;
+    _settleDamping = navTheme.indicatorSpring.damping;
     final usingLiquidShader = wantsLiquidShader &&
         MorphLiquidGlassShader.isSupported &&
         MorphLiquidGlassShader.isLoaded;
@@ -373,6 +607,7 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     return RepaintBoundary(
       child: Stack(
         alignment: Alignment.bottomCenter,
+        clipBehavior: Clip.none,
         children: <Widget>[
           if (widget.showBottomScrim)
             Positioned.fill(
@@ -418,6 +653,204 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     );
   }
 
+  _DropletGeometry _computeDropletGeometry({
+    required double itemWidth,
+    required double barHeight,
+    required bool disableAnimations,
+  }) {
+    final baseW = itemWidth;
+    final baseH = (barHeight - 8.0).clamp(24.0, barHeight);
+    final lift = disableAnimations ? 0.0 : _lift.clamp(0.0, 1.25);
+    final lag = disableAnimations
+        ? 0.0
+        : (_tabPos - _trailPos).clamp(-0.45, 0.45);
+    final over = disableAnimations ? 0.0 : _overscroll;
+    final normOver = (over.abs() / 0.16).clamp(0.0, 1.0);
+    final absVel = disableAnimations ? 0.0 : (_tabVel.abs() * 0.18).clamp(0.0, 1.0);
+
+    final centerFromStart =
+        (_tabPos + 0.5 + over) * itemWidth - lag * itemWidth * 0.24;
+    final width = (baseW * (1.0 + 0.09 * lift) + lag.abs() * itemWidth * 0.60) *
+        (1.0 + 0.07 * absVel) *
+        (1.0 - 0.14 * normOver);
+    final height = (baseH * (1.0 + 0.38 * lift)) /
+        (1.0 + 0.16 * absVel) *
+        (1.0 + 0.08 * normOver);
+
+    return _DropletGeometry(
+      centerFromStart: centerFromStart,
+      width: width,
+      height: height,
+      lift: lift,
+      normOver: normOver,
+    );
+  }
+
+  Widget _buildRouteADropletPill({
+    required _DropletGeometry geo,
+    required bool isDark,
+    required bool isRtl,
+    required bool usingLiquidShader,
+  }) {
+    final l = geo.lift.clamp(0.0, 1.0);
+    final radius = BorderRadius.circular(geo.height * 0.5);
+    final gradient = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: isDark
+          ? <Color>[
+              Colors.white.withValues(alpha: (0.24 - 0.10 * l).clamp(0.06, 0.3)),
+              Colors.white.withValues(
+                alpha: ((usingLiquidShader ? 0.10 : 0.12) - 0.06 * l).clamp(0.03, 0.2),
+              ),
+              Colors.white.withValues(alpha: (0.14 - 0.04 * l).clamp(0.06, 0.2)),
+            ]
+          : <Color>[
+              Colors.white.withValues(alpha: (0.72 - 0.40 * l).clamp(0.24, 0.8)),
+              Colors.white.withValues(
+                alpha: ((usingLiquidShader ? 0.48 : 0.52) - 0.36 * l).clamp(0.10, 0.6),
+              ),
+              const Color(0xFFF2F8FF)
+                  .withValues(alpha: (0.58 - 0.32 * l).clamp(0.20, 0.7)),
+            ],
+      stops: const <double>[0.0, 0.52, 1.0],
+    );
+    final rimStart = isRtl ? Alignment.topRight : Alignment.topLeft;
+    final rimEnd = isRtl ? Alignment.bottomLeft : Alignment.bottomRight;
+
+    return CustomPaint(
+      painter: _DropletShadowPainter(
+        isDark: isDark,
+        lift: l,
+        borderRadius: radius,
+        useSuperellipse: false,
+        textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          gradient: gradient,
+          border: Border.all(
+            color: Colors.white.withValues(
+              alpha: isDark ? (0.24 + 0.34 * l) : (0.86 + 0.08 * l),
+            ),
+            width: 0.7 + 0.65 * l,
+          ),
+        ),
+        child: l > 0.05
+            ? ClipRRect(
+                borderRadius: radius,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: rimStart,
+                      end: rimEnd,
+                      colors: <Color>[
+                        Colors.white.withValues(alpha: 0.34 * l),
+                        Colors.white.withValues(alpha: 0.0),
+                        const Color(0xFFCDE2FF).withValues(alpha: 0.16 * l),
+                      ],
+                      stops: const <double>[0.0, 0.45, 1.0],
+                    ),
+                  ),
+                ),
+              )
+            : const SizedBox.expand(),
+      ),
+    );
+  }
+
+  Widget _buildRouteBDropletOverlay({
+    required BuildContext context,
+    required MorphNavThemeData navTheme,
+    required _DropletGeometry geo,
+    required double barHeight,
+    required bool isRtl,
+    required bool isDark,
+  }) {
+    final l = geo.lift.clamp(0.0, 1.0);
+    final fade = ((l - 0.01) / 0.13).clamp(0.0, 1.0);
+    final leftFromStart = 4.0 + geo.centerFromStart - geo.width * 0.5;
+    final top = (barHeight - geo.height) * 0.5;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final textDirection = isRtl ? TextDirection.rtl : TextDirection.ltr;
+    final radius = BorderRadius.circular(geo.height * 0.5);
+
+    final logicalLeft = isRtl
+        ? _dockGlobalOrigin.dx + _dockSize.width - (leftFromStart + geo.width)
+        : _dockGlobalOrigin.dx + leftFromStart;
+    final logicalTop = _dockGlobalOrigin.dy + top;
+    final physicalRect = Rect.fromLTWH(
+      logicalLeft * dpr,
+      logicalTop * dpr,
+      geo.width * dpr,
+      geo.height * dpr,
+    );
+
+    final shader =
+        _dropletShader ??= MorphLiquidGlassShader.program!.fragmentShader();
+    MorphLiquidGlassShader.configureShader(
+      shader,
+      cornerRatio: 0.5,
+      refraction: 7.6 * dpr * l,
+      dispersion: 0.7 * dpr,
+      rimIntensity: 0.55 * l,
+      isRtl: isRtl,
+      isDark: isDark,
+      useSuperellipse: navTheme.useSuperellipse,
+      blurRadius: 0.0,
+      bevelWidth: 13.0 * dpr,
+      widgetRect: physicalRect,
+      saturation: navTheme.shaderSaturation,
+      magnification: 0.098 * l,
+    );
+
+    final filter = MorphLiquidGlassShader.buildFilter(shader: shader);
+    final fillColor = (isDark ? const Color(0xFFDCEBFF) : Colors.white)
+        .withValues(alpha: (isDark ? 0.05 : 0.08) * l);
+
+    final filtered = BackdropFilter(
+      filter: filter,
+      child: CustomPaint(
+        foregroundPainter: _DropletRimPainter(
+          isRtl: isRtl,
+          isDark: isDark,
+          lift: l,
+          useSuperellipse: navTheme.useSuperellipse,
+          borderRadius: radius,
+          textDirection: textDirection,
+        ),
+        child: ColoredBox(color: fillColor),
+      ),
+    );
+
+    final clipped = navTheme.useSuperellipse
+        ? ClipRSuperellipse(borderRadius: radius, child: filtered)
+        : ClipRRect(borderRadius: radius, child: filtered);
+
+    return PositionedDirectional(
+      start: leftFromStart,
+      top: top,
+      width: geo.width,
+      height: geo.height,
+      child: IgnorePointer(
+        child: Opacity(
+          opacity: fade,
+          child: CustomPaint(
+            painter: _DropletShadowPainter(
+              isDark: isDark,
+              lift: l,
+              borderRadius: radius,
+              useSuperellipse: navTheme.useSuperellipse,
+              textDirection: textDirection,
+            ),
+            child: clipped,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildDock(
     BuildContext context, {
     required MorphNavThemeData navTheme,
@@ -431,138 +864,255 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     required bool usingLiquidShader,
   }) {
     final pillRadius = BorderRadius.circular(barHeight / 2);
+    final routeBEnabled = isCupertino &&
+        usingLiquidShader &&
+        navTheme.enableDropletLens &&
+        !disableAnimations;
 
-    final Decoration pillDecoration;
-    if (isCupertino) {
-      final gradient = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: usingLiquidShader
-            ? (isDark
-                ? <Color>[
-                    Colors.white.withValues(alpha: 0.22),
-                    Colors.white.withValues(alpha: 0.10),
-                  ]
-                : <Color>[
-                    Colors.white.withValues(alpha: 0.72),
-                    Colors.white.withValues(alpha: 0.48),
-                  ])
-            : (isDark
-                ? <Color>[
-                    Colors.white.withValues(alpha: 0.24),
-                    Colors.white.withValues(alpha: 0.12),
-                  ]
-                : <Color>[
-                    Colors.white.withValues(alpha: 0.76),
-                    Colors.white.withValues(alpha: 0.52),
-                  ]),
-      );
-      final side = BorderSide(
-        color: Colors.white.withValues(alpha: isDark ? 0.22 : 0.86),
-        width: 0.7,
-      );
-      final shadows = <BoxShadow>[
-        BoxShadow(
-          color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.05),
-          blurRadius: 5,
-          offset: const Offset(0, 1),
-        ),
-      ];
-      // Concentric stadium pill matches the outer capsule's semicircular ends
-      // without the boxy sticker feel of a short-aspect superellipse.
-      pillDecoration = BoxDecoration(
-        borderRadius: BorderRadius.circular(999),
-        gradient: gradient,
-        border: Border.fromBorderSide(side),
-        boxShadow: shadows,
-      );
-    } else {
-      pillDecoration = BoxDecoration(
+    if (!isCupertino) {
+      // Material mode keeps active pill & ink ripples inside the StadiumBorder Material.
+      final materialPillDecoration = BoxDecoration(
         color: cs.secondaryContainer,
         borderRadius: BorderRadius.circular(999),
       );
+      final materialContent = Padding(
+        padding: const EdgeInsets.all(4),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final count = widget.destinations.length;
+            final innerWidth = constraints.maxWidth;
+            _lastInnerWidth = innerWidth;
+            final itemWidth = count > 0 ? innerWidth / count : 0.0;
+            final maxIdx = _maxIndex.toDouble();
+            final previewIndex = _isDragging
+                ? (_lastPreviewIndex ?? _clampedSelectedIndex)
+                : _clampedSelectedIndex;
+
+            return Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerCancel: _handlePointerCancel,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onHorizontalDragStart: (d) =>
+                    _handleDragStart(d, innerWidth, isRtl, disableAnimations),
+                onHorizontalDragUpdate: (d) =>
+                    _handleDragUpdate(d, innerWidth, isRtl, disableAnimations),
+                onHorizontalDragEnd: (d) =>
+                    _handleDragEnd(d, _lastInnerWidth, isRtl),
+                onHorizontalDragCancel: _handleDragCancel,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: <Widget>[
+                    AnimatedBuilder(
+                      animation: _physicsNotifier,
+                      child: DecoratedBox(decoration: materialPillDecoration),
+                      builder: (context, child) {
+                        final frac = _tabPos.clamp(0.0, maxIdx);
+                        return PositionedDirectional(
+                          start: frac * itemWidth,
+                          top: 0,
+                          bottom: 0,
+                          width: itemWidth,
+                          child: child!,
+                        );
+                      },
+                    ),
+                    Row(
+                      children: <Widget>[
+                        for (int i = 0; i < count; i++)
+                          Expanded(
+                            child: _buildTabItem(
+                              context,
+                              index: i,
+                              destination: widget.destinations[i],
+                              selected: i == previewIndex,
+                              cs: cs,
+                              isDark: isDark,
+                              isCupertino: false,
+                              disableAnimations: disableAnimations,
+                              expandFactor: expandFactor,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      );
+
+      return MorphGlassSurface(
+        style: widget.style,
+        blurSigma: navTheme.blurSigma,
+        isCircle: false,
+        borderRadius: null,
+        child: materialContent,
+      );
     }
 
-    final innerContent = Padding(
-      padding: const EdgeInsets.all(4),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final count = widget.destinations.length;
-          final innerWidth = constraints.maxWidth;
-          _lastInnerWidth = innerWidth;
-          final itemWidth = count > 0 ? innerWidth / count : 0.0;
-          final maxIdx = _maxIndex.toDouble();
-          final previewIndex =
-              _isDragging ? (_lastPreviewIndex ?? _clampedSelectedIndex) : _clampedSelectedIndex;
+    if (routeBEnabled) {
+      _scheduleDockMeasure();
+    }
 
-          return Listener(
-            behavior: HitTestBehavior.translucent,
-            onPointerCancel: (_) => _handleDragCancel(),
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onHorizontalDragStart: (d) =>
-                  _handleDragStart(d, innerWidth, isRtl),
-              onHorizontalDragUpdate: (d) =>
-                  _handleDragUpdate(d, innerWidth, isRtl),
-              onHorizontalDragEnd: (d) =>
-                  _handleDragEnd(d, _lastInnerWidth, isRtl),
-              onHorizontalDragCancel: _handleDragCancel,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: <Widget>[
-                  AnimatedBuilder(
-                    animation: _indicatorController,
-                    child: AnimatedScale(
-                      scale: _isDragging && !disableAnimations ? 1.04 : 1.0,
-                      duration: disableAnimations
-                          ? Duration.zero
-                          : const Duration(milliseconds: 140),
-                      curve: Curves.easeOutCubic,
-                      child: DecoratedBox(decoration: pillDecoration),
-                    ),
-                    builder: (context, child) {
-                      final frac = _indicatorController.value.clamp(0.0, maxIdx);
-                      return PositionedDirectional(
-                        start: frac * itemWidth,
-                        top: 0,
-                        bottom: 0,
-                        width: itemWidth,
-                        child: child!,
-                      );
-                    },
-                  ),
-                  Row(
+    // Decoupled 3-layer Cupertino dock so the lifted droplet overflows freely
+    // above/below the 60dp capsule without being clipped by MorphGlassSurface.
+    return Stack(
+      key: _dockKey,
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        // Layer 1: Dock glass surface (strictly clipped to its capsule).
+        Positioned.fill(
+          child: MorphGlassSurface(
+            style: widget.style,
+            blurSigma: navTheme.blurSigma,
+            isCircle: false,
+            borderRadius: pillRadius,
+            child: const SizedBox.expand(),
+          ),
+        ),
+        // Layer 2: Gesture layer, resting/Route-A pill, and tab icons/labels.
+        Padding(
+          padding: const EdgeInsets.all(4),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final count = widget.destinations.length;
+              final innerWidth = constraints.maxWidth;
+              _lastInnerWidth = innerWidth;
+              final itemWidth = count > 0 ? innerWidth / count : 0.0;
+              final previewIndex = _isDragging
+                  ? (_lastPreviewIndex ?? _clampedSelectedIndex)
+                  : _clampedSelectedIndex;
+
+              return Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerDown: (e) => _handlePointerDown(
+                  e,
+                  isCupertino: true,
+                  disableAnimations: disableAnimations,
+                ),
+                onPointerUp: _handlePointerUp,
+                onPointerCancel: _handlePointerCancel,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onHorizontalDragStart: (d) =>
+                      _handleDragStart(d, innerWidth, isRtl, disableAnimations),
+                  onHorizontalDragUpdate: (d) =>
+                      _handleDragUpdate(d, innerWidth, isRtl, disableAnimations),
+                  onHorizontalDragEnd: (d) =>
+                      _handleDragEnd(d, _lastInnerWidth, isRtl),
+                  onHorizontalDragCancel: _handleDragCancel,
+                  child: Stack(
+                    clipBehavior: Clip.none,
                     children: <Widget>[
-                      for (int i = 0; i < count; i++)
-                        Expanded(
-                          child: _buildTabItem(
-                            context,
-                            index: i,
-                            destination: widget.destinations[i],
-                            selected: i == previewIndex,
-                            cs: cs,
-                            isDark: isDark,
-                            isCupertino: isCupertino,
+                      AnimatedBuilder(
+                        animation: _physicsNotifier,
+                        builder: (context, _) {
+                          final geo = _computeDropletGeometry(
+                            itemWidth: itemWidth,
+                            barHeight: barHeight,
                             disableAnimations: disableAnimations,
-                            expandFactor: expandFactor,
-                          ),
-                        ),
+                          );
+                          final restingAlpha = routeBEnabled
+                              ? (1.0 - geo.lift * 1.4).clamp(0.0, 1.0)
+                              : 1.0;
+                          if (restingAlpha <= 0.01) {
+                            return const SizedBox.shrink();
+                          }
+                          final top = ((barHeight - 8.0) - geo.height) * 0.5;
+                          final pillWidget = _buildRouteADropletPill(
+                            geo: geo,
+                            isDark: isDark,
+                            isRtl: isRtl,
+                            usingLiquidShader: usingLiquidShader,
+                          );
+                          return PositionedDirectional(
+                            start: geo.centerFromStart - geo.width * 0.5,
+                            top: top,
+                            width: geo.width,
+                            height: geo.height,
+                            child: restingAlpha < 0.999
+                                ? Opacity(opacity: restingAlpha, child: pillWidget)
+                                : pillWidget,
+                          );
+                        },
+                      ),
+                      Row(
+                        children: <Widget>[
+                          for (int i = 0; i < count; i++)
+                            Expanded(
+                              child: AnimatedBuilder(
+                                animation: _physicsNotifier,
+                                child: _buildTabItem(
+                                  context,
+                                  index: i,
+                                  destination: widget.destinations[i],
+                                  selected: i == previewIndex,
+                                  cs: cs,
+                                  isDark: isDark,
+                                  isCupertino: true,
+                                  disableAnimations: disableAnimations,
+                                  expandFactor: expandFactor,
+                                ),
+                                builder: (context, child) {
+                                  // Route B optically magnifies icons via the shader lens;
+                                  // Route A simulates proximity pop with Transform.scale.
+                                  if (routeBEnabled ||
+                                      disableAnimations ||
+                                      _lift <= 0.01) {
+                                    return child!;
+                                  }
+                                  final dist = _tabPos - i;
+                                  final proximity =
+                                      math.exp(-(dist * dist) / 0.24);
+                                  final pop = 1.0 +
+                                      0.09 * _lift.clamp(0.0, 1.0) * proximity;
+                                  return Transform.scale(
+                                    scale: pop,
+                                    child: child,
+                                  );
+                                },
+                              ),
+                            ),
+                        ],
+                      ),
                     ],
                   ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-
-    return MorphGlassSurface(
-      style: widget.style,
-      blurSigma: navTheme.blurSigma,
-      isCircle: false,
-      borderRadius: isCupertino ? pillRadius : null,
-      child: innerContent,
+                ),
+              );
+            },
+          ),
+        ),
+        // Layer 3: On-demand Route B sibling-layer overflowing refractive droplet.
+        if (routeBEnabled)
+          AnimatedBuilder(
+            animation: _physicsNotifier,
+            builder: (context, _) {
+              final count = widget.destinations.length;
+              if (_lift <= 0.01 ||
+                  count == 0 ||
+                  _lastInnerWidth <= 0 ||
+                  _dockSize.width <= 0) {
+                return const SizedBox.shrink();
+              }
+              final itemWidth = _lastInnerWidth / count;
+              final geo = _computeDropletGeometry(
+                itemWidth: itemWidth,
+                barHeight: barHeight,
+                disableAnimations: disableAnimations,
+              );
+              return _buildRouteBDropletOverlay(
+                context: context,
+                navTheme: navTheme,
+                geo: geo,
+                barHeight: barHeight,
+                isRtl: isRtl,
+                isDark: isDark,
+              );
+            },
+          ),
+      ],
     );
   }
 
@@ -889,5 +1439,172 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
         child: wrapped,
       ),
     );
+  }
+}
+
+class _PhysicsNotifier extends ChangeNotifier {
+  void notify() => notifyListeners();
+}
+
+class _DropletGeometry {
+  const _DropletGeometry({
+    required this.centerFromStart,
+    required this.width,
+    required this.height,
+    required this.lift,
+    required this.normOver,
+  });
+
+  final double centerFromStart;
+  final double width;
+  final double height;
+  final double lift;
+  final double normOver;
+}
+
+Path _dropletPath(
+  Rect rect, {
+  required bool useSuperellipse,
+  required BorderRadius borderRadius,
+  required TextDirection textDirection,
+}) {
+  if (useSuperellipse) {
+    return RoundedSuperellipseBorder(borderRadius: borderRadius)
+        .getOuterPath(rect, textDirection: textDirection);
+  }
+  return Path()..addRRect(borderRadius.toRRect(rect));
+}
+
+class _DropletShadowPainter extends CustomPainter {
+  const _DropletShadowPainter({
+    required this.isDark,
+    required this.lift,
+    required this.borderRadius,
+    required this.useSuperellipse,
+    required this.textDirection,
+  });
+
+  final bool isDark;
+  final double lift;
+  final BorderRadius borderRadius;
+  final bool useSuperellipse;
+  final TextDirection textDirection;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final rect = Offset.zero & size;
+    final shapePath = _dropletPath(
+      rect,
+      useSuperellipse: useSuperellipse,
+      borderRadius: borderRadius,
+      textDirection: textDirection,
+    );
+    final blur = 5.0 + 7.0 * lift;
+    final offsetY = 1.5 + 3.5 * lift;
+    final alpha = isDark ? (0.20 + 0.16 * lift) : (0.05 + 0.10 * lift);
+    final margin = blur * 2.5 + offsetY + 4.0;
+    final cutout = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(rect.inflate(margin))
+      ..addPath(shapePath, Offset.zero);
+
+    canvas.save();
+    canvas.clipPath(cutout);
+    final shadowPath = _dropletPath(
+      rect.shift(Offset(0, offsetY)),
+      useSuperellipse: useSuperellipse,
+      borderRadius: borderRadius,
+      textDirection: textDirection,
+    );
+    canvas.drawPath(
+      shadowPath,
+      Paint()
+        ..color = Colors.black.withValues(alpha: alpha)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur * 0.55),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _DropletShadowPainter oldDelegate) {
+    return oldDelegate.isDark != isDark ||
+        (oldDelegate.lift - lift).abs() > 0.005 ||
+        oldDelegate.borderRadius != borderRadius ||
+        oldDelegate.useSuperellipse != useSuperellipse ||
+        oldDelegate.textDirection != textDirection;
+  }
+}
+
+class _DropletRimPainter extends CustomPainter {
+  const _DropletRimPainter({
+    required this.isRtl,
+    required this.isDark,
+    required this.lift,
+    required this.useSuperellipse,
+    required this.borderRadius,
+    required this.textDirection,
+  });
+
+  final bool isRtl;
+  final bool isDark;
+  final double lift;
+  final bool useSuperellipse;
+  final BorderRadius borderRadius;
+  final TextDirection textDirection;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final rect = Offset.zero & size;
+    final strokeW = 0.8 + 0.7 * lift;
+    final rimPath = _dropletPath(
+      rect.deflate(strokeW * 0.5 + 0.3),
+      useSuperellipse: useSuperellipse,
+      borderRadius: borderRadius,
+      textDirection: textDirection,
+    );
+    final start = isRtl ? Alignment.topRight : Alignment.topLeft;
+    final end = isRtl ? Alignment.bottomLeft : Alignment.bottomRight;
+    final rimPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeW
+      ..shader = LinearGradient(
+        begin: start,
+        end: end,
+        colors: <Color>[
+          Colors.white.withValues(alpha: isDark ? 0.72 * lift : 0.94 * lift),
+          Colors.white.withValues(alpha: isDark ? 0.22 * lift : 0.42 * lift),
+          Colors.white.withValues(alpha: isDark ? 0.54 * lift : 0.82 * lift),
+        ],
+        stops: const <double>[0.0, 0.5, 1.0],
+      ).createShader(rect);
+    canvas.drawPath(rimPath, rimPaint);
+
+    if (!isDark) {
+      final outerPath = _dropletPath(
+        rect.deflate(0.35),
+        useSuperellipse: useSuperellipse,
+        borderRadius: borderRadius,
+        textDirection: textDirection,
+      );
+      canvas.drawPath(
+        outerPath,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.8
+          ..color = const Color(0xFF0E2040).withValues(alpha: 0.14 * lift),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DropletRimPainter oldDelegate) {
+    return oldDelegate.isRtl != isRtl ||
+        oldDelegate.isDark != isDark ||
+        (oldDelegate.lift - lift).abs() > 0.005 ||
+        oldDelegate.useSuperellipse != useSuperellipse ||
+        oldDelegate.borderRadius != borderRadius ||
+        oldDelegate.textDirection != textDirection;
   }
 }

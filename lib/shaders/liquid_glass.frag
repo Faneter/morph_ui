@@ -8,7 +8,7 @@
 uniform vec2 u_size;
 uniform sampler2D u_texture;
 
-// Physical-pixel optical parameters (float slots 2..14).
+// Physical-pixel optical parameters (float slots 2..16).
 uniform float u_corner_ratio;
 uniform float u_refraction_px;
 uniform float u_dispersion_px;
@@ -22,8 +22,15 @@ uniform float u_rect_x;
 uniform float u_rect_y;
 uniform float u_rect_w;
 uniform float u_rect_h;
+uniform float u_saturation;
+uniform float u_magnification;
 
 out vec4 frag_color;
+
+vec3 boostSaturation(vec3 col, float sat) {
+  float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  return clamp(mix(vec3(luma), col, sat), 0.0, 1.0);
+}
 
 float superSdfPx(vec2 p, vec2 halfSize, float r, float n) {
   vec2 q = abs(p) - (halfSize - vec2(r));
@@ -111,45 +118,84 @@ void main() {
   vec2 grad = vec2(gx, gy);
   vec2 normal = grad / max(length(grad), 1e-5);
 
-  // Strictly confined convex bevel: center stays calm & distortion-free.
+  // 3D quarter-ellipse dome bevel + Snell's Law refraction.
+  // Flat optical center stays calm & undistorted (optional central lens zoom
+  // via u_magnification for the sibling-layer active droplet).
   float distFromEdge = max(-sd, 0.0);
   float bevelPx = max(u_bevel_px, 1.0);
-  float t = 1.0 - clamp(distFromEdge / bevelPx, 0.0, 1.0);
-  float bendProfile = t * t * t;
-  vec2 refractOffsetPx = -normal * bendProfile * u_refraction_px;
+  float u = clamp(distFromEdge / bevelPx, 0.0, 1.0);
+  float inv = 1.0 - u;
+  float mag = clamp(u_magnification, 0.0, 0.25);
+  float isDroplet = step(0.001, mag);
 
-  vec4 frosted = sampleSmooth17(topDownCoord + refractOffsetPx, u_blur_px, safeSize);
-  vec3 color = frosted.rgb;
+  float height = sqrt(max(1.0 - inv * inv, 0.0));
+  float slope = clamp(inv / max(height, 0.24), 0.0, 2.2) * smoothstep(1.0, 0.0, u);
+  vec3 N = normalize(vec3(normal * slope * mix(0.72, 0.90, isDroplet), 1.0));
+  vec3 I = vec3(0.0, 0.0, -1.0);
 
-  // Subtle chromatic dispersion strictly along the outer refractive bevel.
-  if (u_dispersion_px > 0.01 && t > 0.01) {
-    vec2 dispDir = -normal * (t * t) * u_dispersion_px;
-    float rCh = sampleSmooth17(
-      topDownCoord + refractOffsetPx + dispDir,
-      u_blur_px * 0.65,
-      safeSize
-    ).r;
-    float bCh = sampleSmooth17(
-      topDownCoord + refractOffsetPx - dispDir,
-      u_blur_px * 0.65,
-      safeSize
-    ).b;
-    color = vec3(rCh, color.g, bCh);
+  float dispNorm = clamp(u_dispersion_px / 0.7, 0.0, 2.5);
+  float etaG = 1.0 / 1.46;
+  float etaR = 1.0 / max(1.46 - 0.05 * dispNorm, 1.05);
+  float etaB = 1.0 / (1.46 + 0.06 * dispNorm);
+  float gain = u_refraction_px * 2.15;
+
+  vec2 offG = refract(I, N, etaG).xy * gain;
+  vec2 offR = refract(I, N, etaR).xy * gain;
+  vec2 offB = refract(I, N, etaB).xy * gain;
+  vec2 sampleBase = topDownCoord - p * mag;
+
+  // Continuous single-pass frost: calm center ramping to crisper bevel edge.
+  // When u_blur_px <= 0.05 (droplet mode), sampleSmooth17 takes the crisp 1-tap path.
+  float effectiveBlur = u_blur_px * mix(1.0, 0.38, pow(inv, 1.4));
+  vec4 frosted = sampleSmooth17(sampleBase + offG, effectiveBlur, safeSize);
+  vec3 rawCenter = frosted.rgb;
+  vec3 color = rawCenter;
+
+  // Subtle 3-IOR chromatic dispersion strictly along the outer refractive bevel.
+  float dispWeight = smoothstep(0.06, 0.90, inv);
+  if (u_dispersion_px > 0.01 && dispWeight > 0.01) {
+    float dispBlur = effectiveBlur * 0.55;
+    float rCh = sampleSmooth17(sampleBase + offR, dispBlur, safeSize).r;
+    float bCh = sampleSmooth17(sampleBase + offB, dispBlur, safeSize).b;
+    color = mix(rawCenter, vec3(rCh, rawCenter.g, bCh), dispWeight * 0.92);
   }
 
-  // Thin silky Fresnel bevel highlight blended with soft screen blend
-  // (avoids thick chalky #FFFFFF clipping on light flat backgrounds).
-  vec2 lightDir = normalize(vec2(u_light_dir_x * 0.62, -0.78));
-  float keyLight = max(dot(normal, lightDir), 0.0);
-  float bounceLight = max(dot(normal, -lightDir), 0.0) * 0.52;
-  float outerLip = smoothstep(0.76, 1.0, t);
-  float microBevel =
-      smoothstep(0.35, 0.92, t) * (1.0 - smoothstep(0.92, 1.0, t)) * 0.14;
-  float specAmt =
-      (outerLip * (0.28 + 0.72 * (keyLight + bounceLight)) + microBevel) *
-      u_rim_intensity *
-      mix(0.78, 0.62, u_is_dark);
-  vec3 specCol = clamp(vec3(specAmt), 0.0, 0.85);
-  color = 1.0 - (1.0 - color) * (1.0 - specCol);
+  // Luma-preserving vibrancy boost so colorful backdrops remain crisp & lively.
+  float chroma =
+      max(max(color.r, color.g), color.b) - min(min(color.r, color.g), color.b);
+  color = boostSaturation(color, max(u_saturation, 0.0));
+
+  // Ring-free 3D Blinn-Phong + Schlick Fresnel + chroma-gated caustics.
+  // Screen-blended and capped to prevent chalky clipping on flat light canvases.
+  if (u_rim_intensity > 0.001) {
+    vec2 lightDir2 = normalize(vec2(u_light_dir_x * 0.68, -0.78));
+    vec3 light3 = normalize(vec3(u_light_dir_x * 0.70, -0.78, 0.62));
+    vec3 view3 = vec3(0.0, 0.0, 1.0);
+    vec3 H = normalize(light3 + view3);
+    vec3 oppH = normalize(vec3(-light3.x, -light3.y, 0.55) + view3);
+    float specKey = pow(max(dot(N, H), 0.0), 18.0);
+    float specBounce = pow(max(dot(N, oppH), 0.0), 14.0) * 0.58;
+    float fresnel = pow(1.0 - max(N.z, 0.0), 2.3);
+    float causticBand =
+        smoothstep(0.30, 0.88, inv) * (1.0 - smoothstep(0.88, 1.0, inv));
+    float keyAlign = 0.32 + 0.68 * max(dot(normal, lightDir2), 0.0);
+    float bounceAlign = 0.34 * max(dot(normal, -lightDir2), 0.0);
+
+    float rimScale = clamp(u_rim_intensity / 0.42, 0.0, 2.0);
+    float cBoost =
+        mix(0.0, 0.28, smoothstep(0.03, 0.28, chroma)) * rimScale;
+    vec3 causticCol = mix(vec3(1.0), boostSaturation(rawCenter, 1.45), 0.42);
+    vec3 causticAdd =
+        clamp(causticCol * causticBand * (keyAlign + bounceAlign) * cBoost, 0.0, 0.45);
+    color = 1.0 - (1.0 - color) * (1.0 - causticAdd);
+
+    float sheenFalloff = pow(inv, 1.55);
+    float sheenAmt = ((specKey * 0.78 + specBounce * 0.56) * sheenFalloff +
+        fresnel * sheenFalloff * mix(0.24, 0.44, u_is_dark)) *
+        mix(0.62, 0.78, u_is_dark) *
+        rimScale;
+    vec3 specCol = clamp(vec3(sheenAmt), 0.0, mix(0.56, 0.74, u_is_dark));
+    color = 1.0 - (1.0 - color) * (1.0 - specCol);
+  }
   frag_color = vec4(clamp(color, 0.0, 1.0), frosted.a);
 }
