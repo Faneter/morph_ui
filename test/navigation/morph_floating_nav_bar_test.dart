@@ -675,4 +675,158 @@ void main() {
     await tester.pumpAndSettle();
     expect(selected, <int>[2]);
   });
+
+  testWidgets(
+      'Route B release after pressing non-active tab glides smoothly without height jump or reversal',
+      (tester) async {
+    await tester.runAsync(() => MorphLiquidGlassShader.prewarm());
+    MorphLiquidGlassShader.debugIsSupportedOverride = true;
+    MorphLiquidGlassShader.debugFilterBuilderOverride =
+        (_) => ui.ImageFilter.blur(sigmaX: 1.0, sigmaY: 1.0);
+    addTearDown(MorphLiquidGlassShader.debugReset);
+
+    final selected = <int>[];
+    int current = 0;
+
+    await tester.pumpWidget(
+      StatefulBuilder(
+        builder: (context, setState) {
+          return MaterialApp(
+            theme: ThemeData(
+              useMaterial3: true,
+              extensions: const <ThemeExtension<dynamic>>[
+                MorphNavThemeData(
+                  style: MorphUiStyle.cupertino,
+                  glassEffect: MorphGlassEffect.shader,
+                  enableDropletLens: true,
+                  enableHaptics: false,
+                ),
+              ],
+            ),
+            home: Scaffold(
+              extendBody: true,
+              body: const SizedBox.expand(),
+              bottomNavigationBar: MorphFloatingNavBar(
+                destinations: _destinations,
+                selectedIndex: current,
+                onDestinationSelected: (i) {
+                  selected.add(i);
+                  setState(() => current = i);
+                },
+                action: MorphNavAction(
+                  icon: Icons.add,
+                  tooltip: 'Add',
+                  onPressed: () {},
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final profileCenter = tester.getCenter(find.text('Profile'));
+    final gesture = await tester.startGesture(profileCenter);
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+
+    PositionedDirectional readDroplet() {
+      return tester
+          .widgetList<PositionedDirectional>(
+            find.descendant(
+              of: find.byType(MorphFloatingNavBar),
+              matching: find.byType(PositionedDirectional),
+            ),
+          )
+          .last;
+    }
+
+    expect(find.byType(BackdropFilter), findsNWidgets(3));
+    final beforeRelease = readDroplet();
+    await gesture.up();
+
+    // Sample frame-by-frame immediately after release commit.
+    double prevHeight = beforeRelease.height!;
+    double prevStart = beforeRelease.start!;
+    var sawActiveLensDuringGlide = false;
+
+    for (var frame = 0; frame < 18; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final filterCount = find.byType(BackdropFilter).evaluate().length;
+      if (frame < 5) {
+        expect(filterCount, 3);
+        sawActiveLensDuringGlide = true;
+      }
+      if (filterCount == 3) {
+        final droplet = readDroplet();
+        // Guard against killing _tabVel mid-flight causing an abrupt height spike.
+        expect(droplet.height! - prevHeight, lessThanOrEqualTo(3.0));
+        // Must continue gliding forward toward Profile without reversing.
+        expect(droplet.start!, greaterThanOrEqualTo(prevStart - 0.5));
+        prevHeight = droplet.height!;
+        prevStart = droplet.start!;
+      }
+    }
+
+    expect(sawActiveLensDuringGlide, isTrue);
+    expect(selected, <int>[2]);
+
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(BackdropFilter), findsNWidgets(2));
+  });
+
+  testWidgets(
+      'off-center tap near edge of non-active tab centers cleanly without overscroll',
+      (tester) async {
+    final selected = <int>[];
+    int current = 0;
+
+    await tester.pumpWidget(
+      StatefulBuilder(
+        builder: (context, setState) {
+          return _wrap(
+            style: MorphUiStyle.cupertino,
+            child: MorphFloatingNavBar(
+              destinations: _destinations,
+              selectedIndex: current,
+              onDestinationSelected: (i) {
+                selected.add(i);
+                setState(() => current = i);
+              },
+            ),
+          );
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final dockRect = tester.getRect(find.byType(MorphGlassSurface).first);
+    // Press near the very right edge inside Profile (raw > 2.0).
+    final gesture = await tester.startGesture(
+      Offset(dockRect.right - 8.0, dockRect.center.dy),
+    );
+    for (var i = 0; i < 24; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+
+    final pill = tester.widget<PositionedDirectional>(
+      find.descendant(
+        of: find.byType(MorphFloatingNavBar),
+        matching: find.byType(PositionedDirectional),
+      ).first,
+    );
+    final innerWidth = dockRect.width - 8.0;
+    final itemWidth = innerWidth / _destinations.length;
+    final pillCenter = pill.start! + pill.width! * 0.5;
+    final expectedProfileCenter = itemWidth * 2.5;
+    expect((pillCenter - expectedProfileCenter).abs(), lessThan(2.0));
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(selected, <int>[2]);
+  });
 }

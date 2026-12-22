@@ -126,7 +126,7 @@ void main() {
   float u = clamp(distFromEdge / bevelPx, 0.0, 1.0);
   float inv = 1.0 - u;
   float mag = clamp(u_magnification, 0.0, 0.25);
-  float isDroplet = step(0.001, mag);
+  float isDroplet = smoothstep(0.0, 0.015, mag);
 
   float height = sqrt(max(1.0 - inv * inv, 0.0));
   float slope = clamp(inv / max(height, 0.24), 0.0, 2.2) * smoothstep(1.0, 0.0, u);

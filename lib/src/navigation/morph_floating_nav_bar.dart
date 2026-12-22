@@ -127,10 +127,8 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
   double _pointerDownDx = 0.0;
   bool _isDragging = false;
   int? _lastPreviewIndex;
-  int? _pressedTab;
   bool _actionPressed = false;
   bool _listeningToShader = false;
-  bool _isDeactivated = false;
   double _lastInnerWidth = 0.0;
 
   int get _maxIndex => widget.destinations.length - 1;
@@ -167,6 +165,9 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     if (!_isDragging &&
         (newTarget != oldTarget ||
             oldWidget.destinations.length != widget.destinations.length)) {
+      if (_activePointerId == null) {
+        _lastPreviewIndex = null;
+      }
       _animateIndicatorTo(newTarget);
     }
   }
@@ -220,18 +221,6 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
         });
       }
     });
-  }
-
-  @override
-  void activate() {
-    super.activate();
-    _isDeactivated = false;
-  }
-
-  @override
-  void deactivate() {
-    _isDeactivated = true;
-    super.deactivate();
   }
 
   @override
@@ -315,10 +304,32 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
       _trailPos = nextTrail;
       _trailVel = nextTrailVel;
 
-      final (nextLift, nextLiftVel) =
-          _stepSpring(_lift, _liftVel, _targetLift, 420.0, 25.0, dt);
-      _lift = nextLift;
-      _liftVel = nextLiftVel;
+      final travelRemaining = (_tabPos - _targetTabPos).abs();
+      final glideBridge = (_targetLift <= 0.0 &&
+              !_isDragging &&
+              _activePointerId == null &&
+              _lift > 0.02)
+          ? ((travelRemaining - 0.12) / 0.45).clamp(0.0, 0.85)
+          : 0.0;
+      final effectiveLiftTarget = math.max(_targetLift, glideBridge);
+      final isLowering = effectiveLiftTarget < _lift && _targetLift <= 0.0;
+      final liftK = isLowering ? 240.0 : 420.0;
+      final liftC = isLowering ? 32.0 : 26.0;
+      final (nextLift, nextLiftVel) = _stepSpring(
+        _lift,
+        _liftVel,
+        effectiveLiftTarget,
+        liftK,
+        liftC,
+        dt,
+      );
+      if (effectiveLiftTarget <= 0.0 && nextLift < 0.0) {
+        _lift = 0.0;
+        _liftVel = 0.0;
+      } else {
+        _lift = nextLift;
+        _liftVel = nextLiftVel;
+      }
 
       final (nextOver, nextOverVel) =
           _stepSpring(_overscroll, _overVel, _targetOver, 360.0, 24.0, dt);
@@ -343,14 +354,16 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     _physicsNotifier.notify();
   }
 
-  void _animateIndicatorTo(int target, {double velocity = 0.0}) {
+  void _animateIndicatorTo(int target, {double? velocity}) {
     final disableAnimations =
         mounted && MediaQuery.disableAnimationsOf(context);
     final navTheme = MorphNavThemeData.of(context);
     _settleStiffness = navTheme.indicatorSpring.stiffness;
     _settleDamping = navTheme.indicatorSpring.damping;
     _targetTabPos = target.toDouble();
-    _tabVel = velocity;
+    if (velocity != null) {
+      _tabVel = velocity;
+    }
     if (disableAnimations) {
       _targetLift = 0.0;
       _targetOver = 0.0;
@@ -398,8 +411,9 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     _pointerDownDx = event.localPosition.dx;
     final raw =
         _rawFractionFromLocalDx(event.localPosition.dx, innerWidth, isRtl);
-    _applyPointerTarget(raw);
-    final preview = _targetTabPos.round().clamp(0, _maxIndex);
+    final preview = raw.round().clamp(0, _maxIndex);
+    _targetTabPos = preview.toDouble();
+    _targetOver = 0.0;
     if (_lastPreviewIndex != preview) {
       setState(() {
         _lastPreviewIndex = preview;
@@ -422,7 +436,7 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
         _isDragging) {
       return;
     }
-    if ((event.localPosition.dx - _pointerDownDx).abs() <= 2.0) return;
+    if ((event.localPosition.dx - _pointerDownDx).abs() <= 8.0) return;
     final raw =
         _rawFractionFromLocalDx(event.localPosition.dx, innerWidth, isRtl);
     _applyPointerTarget(raw);
@@ -488,7 +502,6 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     setState(() {
       _isDragging = true;
       _lastPreviewIndex = preview;
-      _pressedTab = null;
     });
     if (disableAnimations) {
       _targetLift = 0.0;
@@ -549,27 +562,27 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     setState(() {
       _isDragging = false;
       _lastPreviewIndex = null;
-      _pressedTab = null;
     });
 
-    _animateIndicatorTo(target, velocity: velocityInItems.clamp(-12.0, 12.0));
+    final releaseVel = velocityInItems.abs() > 0.5
+        ? velocityInItems.clamp(-12.0, 12.0)
+        : null;
+    _animateIndicatorTo(target, velocity: releaseVel);
     if (target != _clampedSelectedIndex) {
       widget.onDestinationSelected(target);
     }
   }
 
   void _handleDragCancel() {
+    if (!_isDragging) return;
     final target = _clampedSelectedIndex;
     _activePointerId = null;
     _targetLift = 0.0;
     _targetOver = 0.0;
-    if (_isDragging) {
-      setState(() {
-        _isDragging = false;
-        _lastPreviewIndex = null;
-        _pressedTab = null;
-      });
-    }
+    setState(() {
+      _isDragging = false;
+      _lastPreviewIndex = null;
+    });
     _animateIndicatorTo(target);
   }
 
@@ -839,7 +852,8 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     required bool isDark,
   }) {
     final l = geo.lift.clamp(0.0, 1.0);
-    final fade = ((l - 0.01) / 0.13).clamp(0.0, 1.0);
+    final e = l * l * (3.0 - 2.0 * l);
+    final fade = ((l - 0.01) / 0.28).clamp(0.0, 1.0);
     final leftFromStart = 4.0 + geo.centerFromStart - geo.width * 0.5;
     final top = (barHeight - geo.height) * 0.5;
     final dpr = MediaQuery.devicePixelRatioOf(context);
@@ -862,22 +876,22 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     MorphLiquidGlassShader.configureShader(
       shader,
       cornerRatio: 0.5,
-      refraction: 7.6 * dpr * l,
-      dispersion: 0.7 * dpr,
-      rimIntensity: 0.55 * l,
+      refraction: 7.6 * dpr * e,
+      dispersion: 0.7 * dpr * e,
+      rimIntensity: 0.55 * e,
       isRtl: isRtl,
       isDark: isDark,
       useSuperellipse: navTheme.useSuperellipse,
       blurRadius: 0.0,
       bevelWidth: 13.0 * dpr,
       widgetRect: physicalRect,
-      saturation: navTheme.shaderSaturation,
-      magnification: 0.098 * l,
+      saturation: lerpDouble(1.0, navTheme.shaderSaturation, e)!,
+      magnification: 0.098 * e,
     );
 
     final filter = MorphLiquidGlassShader.buildFilter(shader: shader);
     final fillColor = (isDark ? const Color(0xFFDCEBFF) : Colors.white)
-        .withValues(alpha: (isDark ? 0.05 : 0.08) * l);
+        .withValues(alpha: (isDark ? 0.05 : 0.08) * e);
 
     final filtered = BackdropFilter(
       filter: filter,
@@ -885,7 +899,7 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
         foregroundPainter: _DropletRimPainter(
           isRtl: isRtl,
           isDark: isDark,
-          lift: l,
+          lift: e,
           useSuperellipse: navTheme.useSuperellipse,
           borderRadius: radius,
           textDirection: textDirection,
@@ -909,10 +923,11 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
           child: CustomPaint(
             painter: _DropletShadowPainter(
               isDark: isDark,
-              lift: l,
+              lift: e,
               borderRadius: radius,
               useSuperellipse: navTheme.useSuperellipse,
               textDirection: textDirection,
+              includeRestingShadow: false,
             ),
             child: clipped,
           ),
@@ -1051,9 +1066,7 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
               final innerWidth = constraints.maxWidth;
               _lastInnerWidth = innerWidth;
               final itemWidth = count > 0 ? innerWidth / count : 0.0;
-              final previewIndex = (_isDragging || _activePointerId != null)
-                  ? (_lastPreviewIndex ?? _clampedSelectedIndex)
-                  : _clampedSelectedIndex;
+              final previewIndex = _lastPreviewIndex ?? _clampedSelectedIndex;
 
               return Listener(
                 behavior: HitTestBehavior.translucent,
@@ -1093,9 +1106,15 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
                             barHeight: barHeight,
                             disableAnimations: disableAnimations,
                           );
-                          final restingAlpha = routeBEnabled
-                              ? (1.0 - geo.lift * 1.4).clamp(0.0, 1.0)
-                              : 1.0;
+                          final double restingAlpha;
+                          if (routeBEnabled) {
+                            final restT =
+                                ((0.55 - geo.lift) / 0.55).clamp(0.0, 1.0);
+                            restingAlpha =
+                                restT * restT * (3.0 - 2.0 * restT);
+                          } else {
+                            restingAlpha = 1.0;
+                          }
                           if (restingAlpha <= 0.01) {
                             return const SizedBox.shrink();
                           }
@@ -1137,16 +1156,21 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
                                 builder: (context, child) {
                                   // Route B optically magnifies icons via the shader lens;
                                   // Route A simulates proximity pop with Transform.scale.
-                                  if (routeBEnabled ||
-                                      disableAnimations ||
-                                      _lift <= 0.01) {
+                                  if (routeBEnabled || disableAnimations) {
                                     return child!;
                                   }
-                                  final dist = _tabPos - i;
-                                  final proximity =
-                                      math.exp(-(dist * dist) / 0.24);
-                                  final pop = 1.0 +
-                                      0.09 * _lift.clamp(0.0, 1.0) * proximity;
+                                  final double pop;
+                                  if (_lift <= 0.01) {
+                                    pop = 1.0;
+                                  } else {
+                                    final dist = _tabPos - i;
+                                    final proximity =
+                                        math.exp(-(dist * dist) / 0.24);
+                                    pop = 1.0 +
+                                        0.09 *
+                                            _lift.clamp(0.0, 1.0) *
+                                            proximity;
+                                  }
                                   return Transform.scale(
                                     scale: pop,
                                     child: child,
@@ -1286,25 +1310,8 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     if (isCupertino) {
       interactive = GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => setState(() => _pressedTab = index),
-        onTapUp: (_) {
-          if (_pressedTab == index) {
-            setState(() => _pressedTab = null);
-          }
-        },
-        onTapCancel: () {
-          if (!_isDeactivated && mounted && _pressedTab == index) {
-            setState(() => _pressedTab = null);
-          }
-        },
         onTap: () => _handleTabTap(index),
-        child: AnimatedScale(
-          scale: _pressedTab == index && !disableAnimations ? 0.92 : 1.0,
-          duration:
-              disableAnimations ? Duration.zero : const Duration(milliseconds: 110),
-          curve: Curves.easeOut,
-          child: content,
-        ),
+        child: content,
       );
     } else {
       interactive = Material(
@@ -1561,6 +1568,7 @@ class _DropletShadowPainter extends CustomPainter {
     required this.borderRadius,
     required this.useSuperellipse,
     required this.textDirection,
+    this.includeRestingShadow = true,
   });
 
   final bool isDark;
@@ -1568,10 +1576,15 @@ class _DropletShadowPainter extends CustomPainter {
   final BorderRadius borderRadius;
   final bool useSuperellipse;
   final TextDirection textDirection;
+  final bool includeRestingShadow;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
+    final alpha = includeRestingShadow
+        ? (isDark ? (0.20 + 0.16 * lift) : (0.05 + 0.10 * lift))
+        : (isDark ? 0.22 * lift : 0.10 * lift);
+    if (alpha <= 0.002) return;
     final rect = Offset.zero & size;
     final shapePath = _dropletPath(
       rect,
@@ -1581,7 +1594,6 @@ class _DropletShadowPainter extends CustomPainter {
     );
     final blur = 5.0 + 7.0 * lift;
     final offsetY = 1.5 + 3.5 * lift;
-    final alpha = isDark ? (0.20 + 0.16 * lift) : (0.05 + 0.10 * lift);
     final margin = blur * 2.5 + offsetY + 4.0;
     final cutout = Path()
       ..fillType = PathFillType.evenOdd
@@ -1611,7 +1623,8 @@ class _DropletShadowPainter extends CustomPainter {
         (oldDelegate.lift - lift).abs() > 0.005 ||
         oldDelegate.borderRadius != borderRadius ||
         oldDelegate.useSuperellipse != useSuperellipse ||
-        oldDelegate.textDirection != textDirection;
+        oldDelegate.textDirection != textDirection ||
+        oldDelegate.includeRestingShadow != includeRestingShadow;
   }
 }
 
