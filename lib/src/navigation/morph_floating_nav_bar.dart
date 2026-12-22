@@ -124,11 +124,13 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
   bool _dockMeasureScheduled = false;
 
   int? _activePointerId;
+  double _pointerDownDx = 0.0;
   bool _isDragging = false;
   int? _lastPreviewIndex;
   int? _pressedTab;
   bool _actionPressed = false;
   bool _listeningToShader = false;
+  bool _isDeactivated = false;
   double _lastInnerWidth = 0.0;
 
   int get _maxIndex => widget.destinations.length - 1;
@@ -218,6 +220,18 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
         });
       }
     });
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _isDeactivated = false;
+  }
+
+  @override
+  void deactivate() {
+    _isDeactivated = true;
+    super.deactivate();
   }
 
   @override
@@ -374,12 +388,53 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
 
   void _handlePointerDown(
     PointerDownEvent event, {
+    required double innerWidth,
+    required bool isRtl,
     required bool isCupertino,
     required bool disableAnimations,
   }) {
     if (!isCupertino || disableAnimations || _activePointerId != null) return;
     _activePointerId = event.pointer;
+    _pointerDownDx = event.localPosition.dx;
+    final raw =
+        _rawFractionFromLocalDx(event.localPosition.dx, innerWidth, isRtl);
+    _applyPointerTarget(raw);
+    final preview = _targetTabPos.round().clamp(0, _maxIndex);
+    if (_lastPreviewIndex != preview) {
+      setState(() {
+        _lastPreviewIndex = preview;
+      });
+    }
     _targetLift = 1.0;
+    _ensurePhysicsRunning();
+  }
+
+  void _handlePointerMove(
+    PointerMoveEvent event, {
+    required double innerWidth,
+    required bool isRtl,
+    required bool isCupertino,
+    required bool disableAnimations,
+  }) {
+    if (!isCupertino ||
+        disableAnimations ||
+        _activePointerId != event.pointer ||
+        _isDragging) {
+      return;
+    }
+    if ((event.localPosition.dx - _pointerDownDx).abs() <= 2.0) return;
+    final raw =
+        _rawFractionFromLocalDx(event.localPosition.dx, innerWidth, isRtl);
+    _applyPointerTarget(raw);
+    final preview = _targetTabPos.round().clamp(0, _maxIndex);
+    if (preview != _lastPreviewIndex) {
+      if (_hapticsEnabled(context)) {
+        HapticFeedback.selectionClick();
+      }
+      setState(() {
+        _lastPreviewIndex = preview;
+      });
+    }
     _ensurePhysicsRunning();
   }
 
@@ -390,6 +445,18 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
       _targetLift = 0.0;
       _targetOver = 0.0;
       _ensurePhysicsRunning();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _activePointerId != null || _isDragging) return;
+        if (_lastPreviewIndex != null) {
+          setState(() => _lastPreviewIndex = null);
+        }
+        final committed = _clampedSelectedIndex.toDouble();
+        if ((_targetTabPos - committed).abs() > 0.001 ||
+            _targetOver.abs() > 0.001) {
+          _targetOver = 0.0;
+          _animateIndicatorTo(_clampedSelectedIndex);
+        }
+      });
     }
   }
 
@@ -401,7 +468,10 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     if (_isDragging) {
       _handleDragCancel();
     } else {
-      _ensurePhysicsRunning();
+      if (_lastPreviewIndex != null) {
+        setState(() => _lastPreviewIndex = null);
+      }
+      _animateIndicatorTo(_clampedSelectedIndex);
     }
   }
 
@@ -981,7 +1051,7 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
               final innerWidth = constraints.maxWidth;
               _lastInnerWidth = innerWidth;
               final itemWidth = count > 0 ? innerWidth / count : 0.0;
-              final previewIndex = _isDragging
+              final previewIndex = (_isDragging || _activePointerId != null)
                   ? (_lastPreviewIndex ?? _clampedSelectedIndex)
                   : _clampedSelectedIndex;
 
@@ -989,6 +1059,15 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
                 behavior: HitTestBehavior.translucent,
                 onPointerDown: (e) => _handlePointerDown(
                   e,
+                  innerWidth: innerWidth,
+                  isRtl: isRtl,
+                  isCupertino: true,
+                  disableAnimations: disableAnimations,
+                ),
+                onPointerMove: (e) => _handlePointerMove(
+                  e,
+                  innerWidth: innerWidth,
+                  isRtl: isRtl,
                   isCupertino: true,
                   disableAnimations: disableAnimations,
                 ),
@@ -1214,7 +1293,7 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
           }
         },
         onTapCancel: () {
-          if (_pressedTab == index) {
+          if (!_isDeactivated && mounted && _pressedTab == index) {
             setState(() => _pressedTab = null);
           }
         },

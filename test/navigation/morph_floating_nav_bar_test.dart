@@ -611,4 +611,68 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+      'cupertino pointer down immediately glides droplet toward pressed tab without dragging',
+      (tester) async {
+    final selected = <int>[];
+    int current = 0;
+
+    await tester.pumpWidget(
+      StatefulBuilder(
+        builder: (context, setState) {
+          return _wrap(
+            style: MorphUiStyle.cupertino,
+            child: MorphFloatingNavBar(
+              destinations: _destinations,
+              selectedIndex: current,
+              onDestinationSelected: (i) {
+                selected.add(i);
+                setState(() => current = i);
+              },
+            ),
+          );
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final dockRect = tester.getRect(find.byType(MorphGlassSurface).first);
+    final profileCenter = tester.getCenter(find.text('Profile'));
+
+    // Hold down on Profile without moving the finger at all.
+    final gesture = await tester.startGesture(profileCenter);
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+
+    // Must not commit prematurely while held.
+    expect(selected, isEmpty);
+
+    final pillDuringHold = tester.widget<PositionedDirectional>(
+      find.descendant(
+        of: find.byType(MorphFloatingNavBar),
+        matching: find.byType(PositionedDirectional),
+      ).first,
+    );
+    expect(pillDuringHold.start, greaterThan(dockRect.width * 0.45));
+
+    // Cancelling the press snaps back to Home without firing callback.
+    await gesture.cancel();
+    await tester.pumpAndSettle();
+    expect(selected, isEmpty);
+
+    final pillAfterCancel = tester.widget<PositionedDirectional>(
+      find.descendant(
+        of: find.byType(MorphFloatingNavBar),
+        matching: find.byType(PositionedDirectional),
+      ).first,
+    );
+    expect(pillAfterCancel.start, lessThan(dockRect.width * 0.1));
+
+    // Tapping Profile commits cleanly.
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(selected, <int>[2]);
+  });
 }
