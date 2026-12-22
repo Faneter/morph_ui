@@ -1,7 +1,7 @@
 name: morph_ui
 description: Dual-style (Material 3 + Cupertino) adaptive Flutter UI component library.
 publish_to: 'none'
-version: 0.1.6
+version: 0.1.7
 
 environment:
   sdk: ">=3.13.0 <4.0.0"
