@@ -195,4 +195,5 @@ MorphGroupedSection(
 - `MorphGroupedSection`: M3 tonal outlined card vs iOS inset-grouped continuous superellipse card with `0.5dp` inset hairline dividers placed strictly between adjacent children.
 - `MorphListTile` / `MorphListTile.switchTile`: M3 `InkWell` ripple vs Cupertino soft press highlight, supporting `showChevron` (RTL-aware), `destructive`, `selected`, `enabled`, `dense`, and full-row adaptive switch toggle.
 - `MorphEmptyState`: Centered circular badge, title, subtitle, and recovery action (`FilledButton.tonal` vs Cupertino `MorphPressableScale` pill) supporting `isError`, `compact`, and `showCard`.
-- `MorphCollapsibleCard`: Animated expand/collapse card with rotating chevron, optional `summary` / `badge` / `highlighted` emphasis, and zero-mutation `disableAnimations` degradation.
+- `MorphCollapsibleCard`: Animated expand/collapse card with rotating chevron, optional `summary` / `badge` / `highlighted` emphasis, Cupertino press highlight, and zero-mutation `disableAnimations` degradation.
+- `MorphCollapsibleHeader` / `MorphCollapsibleChevronPosition`: Lightweight standalone collapsible header bar designed for flattened `SliverList.builder` groups (zero child wrapping, preserving lazy rendering), supporting `showSurface`, `highlighted`, `dense`, RTL-aware leading/trailing chevron rotation, and `Semantics(expanded: ...)`.

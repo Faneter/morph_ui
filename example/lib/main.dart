@@ -886,6 +886,8 @@ class _SurfacesShowcaseSection extends StatefulWidget {
 class _SurfacesShowcaseSectionState extends State<_SurfacesShowcaseSection> {
   bool _notificationsEnabled = true;
   bool _cardExpanded = true;
+  bool _monthExpanded = true;
+  bool _dateExpanded = true;
   bool _showErrorEmpty = false;
   int _tileTaps = 0;
 
@@ -965,6 +967,37 @@ class _SurfacesShowcaseSectionState extends State<_SurfacesShowcaseSection> {
             ],
           ),
         ),
+        const SizedBox(height: 16),
+        MorphCollapsibleHeader(
+          title: '2026-12 · 24 entries',
+          summary: 'Lightweight header for flattened SliverList groups',
+          badge: const MorphPill(
+            label: '1 pending',
+            size: MorphPillSize.compact,
+            tone: MorphPillTone.warning,
+          ),
+          highlighted: true,
+          expanded: _monthExpanded,
+          onToggle: () => setState(() => _monthExpanded = !_monthExpanded),
+        ),
+        if (_monthExpanded) ...<Widget>[
+          const SizedBox(height: 6),
+          MorphCollapsibleHeader(
+            title: 'Dec 23 · 2 entries',
+            showSurface: false,
+            dense: true,
+            margin: const EdgeInsets.symmetric(horizontal: 6),
+            expanded: _dateExpanded,
+            onToggle: () => setState(() => _dateExpanded = !_dateExpanded),
+          ),
+          if (_dateExpanded)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 4, 16, 2),
+              child: Text(
+                'Flat rows render directly inside the parent list without box-card nesting.',
+              ),
+            ),
+        ],
         const SizedBox(height: 16),
         MorphEmptyState(
           icon: _showErrorEmpty
