@@ -322,4 +322,159 @@ void main() {
     expect(primaryTaps, 1);
     expect(secondaryTaps, 1);
   });
+
+  testWidgets(
+      'preserves hosted sheet subtree State across viewInsets.bottom 0 -> 300 -> 0 -> 260 -> 0',
+      (tester) async {
+    tester.view.physicalSize = const Size(420, 840);
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.viewInsets = FakeViewPadding.zero;
+    tester.view.padding = const FakeViewPadding(bottom: 34);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.view.resetViewInsets();
+      tester.view.resetPadding();
+    });
+
+    var initStateCount = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        themeAnimationDuration: Duration.zero,
+        theme: MorphThemePresets.buildTheme(
+          seedColor: const Color(0xFF007AFF),
+          brightness: Brightness.light,
+          morphTheme: const MorphThemeData(
+            style: MorphUiStyle.cupertino,
+            enableHaptics: false,
+          ),
+        ),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () {
+                showMorphBottomSheet<void>(
+                  context: context,
+                  builder: (_) => MorphSheetScaffold(
+                    title: 'Quick Record',
+                    body: _StatefulModeProbe(
+                      onInit: () => initStateCount += 1,
+                    ),
+                  ),
+                );
+              },
+              child: const Text('Open Probe'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open Probe'));
+    await tester.pumpAndSettle();
+    expect(initStateCount, 1);
+    expect(find.text('mode: dsl'), findsOneWidget);
+
+    await tester.tap(find.text('Switch Mode'));
+    await tester.pump();
+    expect(find.text('mode: visual'), findsOneWidget);
+
+    for (final inset in <double>[300, 0, 260, 0]) {
+      tester.view.viewInsets = FakeViewPadding(bottom: inset);
+      await tester.pump();
+      expect(initStateCount, 1);
+      expect(find.text('mode: visual'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets(
+      'preserves standalone MorphSheetScaffold subtree State across viewInsets.bottom 0 -> 300 -> 0 -> 260 -> 0',
+      (tester) async {
+    var initStateCount = 0;
+    final insetNotifier = ValueNotifier<double>(0);
+    addTearDown(insetNotifier.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        themeAnimationDuration: Duration.zero,
+        theme: MorphThemePresets.buildTheme(
+          seedColor: const Color(0xFF007AFF),
+          brightness: Brightness.light,
+          morphTheme: const MorphThemeData(
+            style: MorphUiStyle.cupertino,
+            enableHaptics: false,
+          ),
+        ),
+        home: ValueListenableBuilder<double>(
+          valueListenable: insetNotifier,
+          builder: (context, bottomInset, _) => MediaQuery(
+            data: MediaQueryData(
+              size: const Size(420, 840),
+              viewInsets: EdgeInsets.only(bottom: bottomInset),
+              padding: const EdgeInsets.only(bottom: 34),
+            ),
+            child: Scaffold(
+              body: MorphSheetScaffold(
+                title: 'Standalone Probe',
+                body: _StatefulModeProbe(
+                  onInit: () => initStateCount += 1,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+    expect(initStateCount, 1);
+    expect(find.text('mode: dsl'), findsOneWidget);
+
+    await tester.tap(find.text('Switch Mode'));
+    await tester.pump();
+    expect(find.text('mode: visual'), findsOneWidget);
+
+    for (final inset in <double>[300, 0, 260, 0]) {
+      insetNotifier.value = inset;
+      await tester.pump();
+      expect(initStateCount, 1);
+      expect(find.text('mode: visual'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+}
+
+class _StatefulModeProbe extends StatefulWidget {
+  const _StatefulModeProbe({required this.onInit});
+
+  final VoidCallback onInit;
+
+  @override
+  State<_StatefulModeProbe> createState() => _StatefulModeProbeState();
+}
+
+class _StatefulModeProbeState extends State<_StatefulModeProbe> {
+  String _mode = 'dsl';
+
+  @override
+  void initState() {
+    super.initState();
+    widget.onInit();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text('mode: $_mode'),
+        TextButton(
+          onPressed: () => setState(() => _mode = 'visual'),
+          child: const Text('Switch Mode'),
+        ),
+      ],
+    );
+  }
 }

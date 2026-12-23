@@ -114,18 +114,13 @@ Future<T?> showMorphBottomSheet<T>({
         child: builder(ctx),
       );
 
-      Widget normalizedChild = MediaQuery.removeViewInsets(
-        context: ctx,
-        removeBottom: true,
+      final normalizedData = MediaQuery.of(ctx)
+          .removeViewInsets(removeBottom: true)
+          .removePadding(removeBottom: bottomInset > 0);
+      final Widget normalizedChild = MediaQuery(
+        data: normalizedData,
         child: scopedChild,
       );
-      if (bottomInset > 0) {
-        normalizedChild = MediaQuery.removePadding(
-          context: ctx,
-          removeBottom: true,
-          child: normalizedChild,
-        );
-      }
 
       final sheetColumn = Column(
         mainAxisSize: MainAxisSize.min,
@@ -398,14 +393,10 @@ class MorphSheetScaffold extends StatelessWidget {
       );
     }
 
-    if (bottomInset > 0) {
-      column = Padding(
-        padding: EdgeInsets.only(bottom: bottomInset),
-        child: column,
-      );
-    }
-
-    return column;
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: column,
+    );
   }
 }
 
