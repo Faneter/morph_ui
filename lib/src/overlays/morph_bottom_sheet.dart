@@ -131,13 +131,23 @@ Future<T?> showMorphBottomSheet<T>({
         ],
       );
 
+      final sheetContent = Padding(
+        padding: EdgeInsets.only(bottom: bottomInset),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: screenHeight * effectiveMaxHeightFactor,
+          ),
+          child: sheetColumn,
+        ),
+      );
+
       final Widget surface;
       if (!isCupertino) {
         surface = Material(
           color: backgroundColor ?? cs.surfaceContainerHigh,
           shape: RoundedRectangleBorder(borderRadius: topRadius),
           clipBehavior: Clip.antiAlias,
-          child: sheetColumn,
+          child: sheetContent,
         );
       } else {
         final cupertinoBg = backgroundColor ??
@@ -155,7 +165,7 @@ Future<T?> showMorphBottomSheet<T>({
           ),
           child: Material(
             type: MaterialType.transparency,
-            child: sheetColumn,
+            child: sheetContent,
           ),
         );
         surface = effectiveSuperellipse
@@ -163,20 +173,14 @@ Future<T?> showMorphBottomSheet<T>({
             : ClipRRect(borderRadius: topRadius, child: inner);
       }
 
-      final constrained = ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: screenHeight * effectiveMaxHeightFactor,
-          maxWidth: maxWidth ?? double.infinity,
-        ),
-        child: surface,
-      );
-
-      return Padding(
-        padding: EdgeInsets.only(bottom: bottomInset),
-        child: Align(
-          alignment: Alignment.bottomCenter,
-          heightFactor: 1.0,
-          child: constrained,
+      return Align(
+        alignment: Alignment.bottomCenter,
+        heightFactor: 1.0,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: maxWidth ?? double.infinity,
+          ),
+          child: surface,
         ),
       );
     },

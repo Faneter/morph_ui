@@ -493,6 +493,78 @@ void main() {
     expect(enabled, isTrue);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+      'extends opaque sheet surface to viewport bottom behind keyboard insets for both styles',
+      (tester) async {
+    tester.view.physicalSize = const Size(420, 840);
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+    tester.view.padding = const FakeViewPadding(bottom: 34);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.view.resetViewInsets();
+      tester.view.resetPadding();
+    });
+
+    for (final style in MorphUiStyle.values) {
+      await tester.pumpWidget(
+        MaterialApp(
+          themeAnimationDuration: Duration.zero,
+          theme: MorphThemePresets.buildTheme(
+            seedColor: const Color(0xFF007AFF),
+            brightness: Brightness.light,
+            morphTheme: MorphThemeData(
+              style: style,
+              enableHaptics: false,
+            ),
+          ),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () {
+                  showMorphBottomSheet<void>(
+                    context: context,
+                    builder: (_) => MorphSheetScaffold(
+                      title: 'Keyboard Sheet',
+                      footer: MorphSheetActionBar(
+                        primaryLabel: 'Save',
+                        onPrimary: () {},
+                      ),
+                      body: const TextField(
+                        decoration: InputDecoration(labelText: 'Amount'),
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Open Keyboard Sheet'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Keyboard Sheet'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final saveRect = tester.getRect(find.text('Save'));
+      expect(saveRect.bottom, lessThanOrEqualTo(840 - 280));
+
+      final surfaceFinder = style == MorphUiStyle.cupertino
+          ? find.byType(ClipRSuperellipse).first
+          : find.ancestor(
+              of: find.byType(MorphSheetScaffold),
+              matching: find.byType(Material),
+            ).first;
+      final surfaceRect = tester.getRect(surfaceFinder);
+      expect(surfaceRect.bottom, 840.0);
+
+      Navigator.of(tester.element(find.text('Keyboard Sheet'))).pop();
+      await tester.pumpAndSettle();
+    }
+  });
 }
 
 class _StatefulModeProbe extends StatefulWidget {
