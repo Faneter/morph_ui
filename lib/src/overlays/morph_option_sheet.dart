@@ -343,7 +343,7 @@ Future<T?> showMorphOptionSheet<T extends Object>({
                       ],
                     ],
                   );
-                  final container = ColoredBox(
+                  final container = Material(
                     color: groupBg,
                     child: groupColumn,
                   );

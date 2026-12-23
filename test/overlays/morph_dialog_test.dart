@@ -259,4 +259,44 @@ void main() {
     await tester.pump();
     expect(find.text('Dismiss Me'), findsNothing);
   });
+
+  testWidgets(
+      'Cupertino MorphAlertDialog supports direct ListTile and CheckboxListTile without assertions',
+      (tester) async {
+    for (final useGlass in <bool>[false, true]) {
+      var checked = false;
+      await tester.pumpWidget(
+        _wrap(
+          style: MorphUiStyle.cupertino,
+          child: StatefulBuilder(
+            builder: (context, setState) => MorphAlertDialog(
+              title: 'Relogin',
+              useGlass: useGlass,
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const ListTile(
+                    title: Text('Account Info'),
+                    tileColor: Color(0x11007AFF),
+                  ),
+                  CheckboxListTile(
+                    title: const Text('Remember password'),
+                    value: checked,
+                    onChanged: (v) => setState(() => checked = v ?? false),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Remember password'));
+      await tester.pumpAndSettle();
+      expect(checked, isTrue);
+      expect(tester.takeException(), isNull);
+    }
+  });
 }

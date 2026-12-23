@@ -528,6 +528,11 @@ class MorphAlertDialog extends StatelessWidget {
       ],
     );
 
+    final Widget dialogContent = Material(
+      type: MaterialType.transparency,
+      child: bodyColumn,
+    );
+
     final Widget surface;
     if (useGlass) {
       surface = MorphGlassSurface(
@@ -549,7 +554,7 @@ class MorphAlertDialog extends StatelessWidget {
             offset: const Offset(0, 12),
           ),
         ],
-        child: bodyColumn,
+        child: dialogContent,
       );
     } else {
       final inner = DecoratedBox(
@@ -561,7 +566,7 @@ class MorphAlertDialog extends StatelessWidget {
             width: morphTheme.hairlineWidth,
           ),
         ),
-        child: bodyColumn,
+        child: dialogContent,
       );
       final clipped = effectiveSuperellipse
           ? ClipRSuperellipse(borderRadius: dialogRadius, child: inner)
@@ -585,10 +590,7 @@ class MorphAlertDialog extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxDialogWidth),
-        child: Material(
-          type: MaterialType.transparency,
-          child: surface,
-        ),
+        child: surface,
       ),
     );
   }

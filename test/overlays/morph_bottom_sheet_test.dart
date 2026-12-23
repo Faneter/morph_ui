@@ -444,6 +444,55 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
+
+  testWidgets(
+      'Cupertino showMorphBottomSheet supports direct ListTile and SwitchListTile without assertions',
+      (tester) async {
+    var enabled = false;
+    await tester.pumpWidget(
+      _wrap(
+        style: MorphUiStyle.cupertino,
+        child: Builder(
+          builder: (context) => ElevatedButton(
+            onPressed: () {
+              showMorphBottomSheet<void>(
+                context: context,
+                builder: (_) => StatefulBuilder(
+                  builder: (sheetCtx, setSheetState) => MorphSheetScaffold(
+                    title: 'Tile Sheet',
+                    body: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        const ListTile(
+                          title: Text('Direct Row'),
+                          tileColor: Color(0x11007AFF),
+                        ),
+                        SwitchListTile(
+                          title: const Text('Enable alerts'),
+                          value: enabled,
+                          onChanged: (v) => setSheetState(() => enabled = v),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+            child: const Text('Open Tiles'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open Tiles'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Enable alerts'));
+    await tester.pumpAndSettle();
+    expect(enabled, isTrue);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 class _StatefulModeProbe extends StatefulWidget {

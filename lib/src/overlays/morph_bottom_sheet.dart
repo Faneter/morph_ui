@@ -153,7 +153,10 @@ Future<T?> showMorphBottomSheet<T>({
               ),
             ),
           ),
-          child: sheetColumn,
+          child: Material(
+            type: MaterialType.transparency,
+            child: sheetColumn,
+          ),
         );
         surface = effectiveSuperellipse
             ? ClipRSuperellipse(borderRadius: topRadius, child: inner)
