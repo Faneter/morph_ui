@@ -364,21 +364,21 @@ class _ControlsTab extends StatelessWidget {
       children: <Widget>[
         Text('UI Style', style: textTheme.titleMedium),
         const SizedBox(height: 8),
-        SegmentedButton<MorphUiStyle>(
-          segments: const <ButtonSegment<MorphUiStyle>>[
-            ButtonSegment<MorphUiStyle>(
+        MorphSegmentedControl<MorphUiStyle>(
+          options: const <MorphSegmentOption<MorphUiStyle>>[
+            MorphSegmentOption<MorphUiStyle>(
               value: MorphUiStyle.cupertino,
-              label: Text('Cupertino Glass'),
-              icon: Icon(Icons.blur_on),
+              label: 'Cupertino Glass',
+              icon: Icons.blur_on,
             ),
-            ButtonSegment<MorphUiStyle>(
+            MorphSegmentOption<MorphUiStyle>(
               value: MorphUiStyle.material,
-              label: Text('Material Tonal'),
-              icon: Icon(Icons.layers_outlined),
+              label: 'Material Tonal',
+              icon: Icons.layers_outlined,
             ),
           ],
-          selected: <MorphUiStyle>{style},
-          onSelectionChanged: (s) => onStyleChanged(s.first),
+          selectedValue: style,
+          onChanged: onStyleChanged,
         ),
         const SizedBox(height: 16),
         Text('Glass Effect (Cupertino)', style: textTheme.titleMedium),
@@ -390,19 +390,19 @@ class _ControlsTab extends StatelessWidget {
           style: textTheme.bodySmall,
         ),
         const SizedBox(height: 8),
-        SegmentedButton<MorphGlassEffect>(
-          segments: const <ButtonSegment<MorphGlassEffect>>[
-            ButtonSegment<MorphGlassEffect>(
+        MorphSegmentedControl<MorphGlassEffect>(
+          options: const <MorphSegmentOption<MorphGlassEffect>>[
+            MorphSegmentOption<MorphGlassEffect>(
               value: MorphGlassEffect.blur,
-              label: Text('Blur'),
+              label: 'Blur',
             ),
-            ButtonSegment<MorphGlassEffect>(
+            MorphSegmentOption<MorphGlassEffect>(
               value: MorphGlassEffect.shader,
-              label: Text('Liquid Shader'),
+              label: 'Liquid Shader',
             ),
           ],
-          selected: <MorphGlassEffect>{glassEffect},
-          onSelectionChanged: (s) => onGlassEffectChanged(s.first),
+          selectedValue: glassEffect,
+          onChanged: onGlassEffectChanged,
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
@@ -416,44 +416,44 @@ class _ControlsTab extends StatelessWidget {
         const SizedBox(height: 20),
         Text('Action Island Mode', style: textTheme.titleMedium),
         const SizedBox(height: 8),
-        SegmentedButton<_ActionMode>(
-          segments: const <ButtonSegment<_ActionMode>>[
-            ButtonSegment<_ActionMode>(
+        MorphSegmentedControl<_ActionMode>(
+          options: const <MorphSegmentOption<_ActionMode>>[
+            MorphSegmentOption<_ActionMode>(
               value: _ActionMode.primary,
-              label: Text('Primary'),
+              label: 'Primary',
             ),
-            ButtonSegment<_ActionMode>(
+            MorphSegmentOption<_ActionMode>(
               value: _ActionMode.tonal,
-              label: Text('Tonal'),
+              label: 'Tonal',
             ),
-            ButtonSegment<_ActionMode>(
+            MorphSegmentOption<_ActionMode>(
               value: _ActionMode.hidden,
-              label: Text('Hidden'),
+              label: 'Hidden',
             ),
           ],
-          selected: <_ActionMode>{actionMode},
-          onSelectionChanged: (s) => onActionModeChanged(s.first),
+          selectedValue: actionMode,
+          onChanged: onActionModeChanged,
         ),
         const SizedBox(height: 20),
         Text('Scroll Behavior', style: textTheme.titleMedium),
         const SizedBox(height: 8),
-        SegmentedButton<MorphNavScrollBehavior>(
-          segments: const <ButtonSegment<MorphNavScrollBehavior>>[
-            ButtonSegment<MorphNavScrollBehavior>(
+        MorphSegmentedControl<MorphNavScrollBehavior>(
+          options: const <MorphSegmentOption<MorphNavScrollBehavior>>[
+            MorphSegmentOption<MorphNavScrollBehavior>(
               value: MorphNavScrollBehavior.none,
-              label: Text('None'),
+              label: 'None',
             ),
-            ButtonSegment<MorphNavScrollBehavior>(
+            MorphSegmentOption<MorphNavScrollBehavior>(
               value: MorphNavScrollBehavior.compact,
-              label: Text('Compact'),
+              label: 'Compact',
             ),
-            ButtonSegment<MorphNavScrollBehavior>(
+            MorphSegmentOption<MorphNavScrollBehavior>(
               value: MorphNavScrollBehavior.hide,
-              label: Text('Hide'),
+              label: 'Hide',
             ),
           ],
-          selected: <MorphNavScrollBehavior>{scrollBehavior},
-          onSelectionChanged: (s) => onScrollBehaviorChanged(s.first),
+          selectedValue: scrollBehavior,
+          onChanged: onScrollBehaviorChanged,
         ),
         const SizedBox(height: 12),
         SwitchListTile(
@@ -504,6 +504,143 @@ class _ControlsTab extends StatelessWidget {
           onPressed: onClearBadge,
           icon: const Icon(Icons.done_all),
           label: const Text('Clear Inbox Badge'),
+        ),
+        const SizedBox(height: 28),
+        const _ControlsShowcaseSection(),
+      ],
+    );
+  }
+}
+
+enum _RangeOption { day, week, month }
+
+class _ControlsShowcaseSection extends StatefulWidget {
+  const _ControlsShowcaseSection();
+
+  @override
+  State<_ControlsShowcaseSection> createState() =>
+      _ControlsShowcaseSectionState();
+}
+
+class _ControlsShowcaseSectionState extends State<_ControlsShowcaseSection> {
+  _RangeOption _range = _RangeOption.week;
+  bool _syncing = false;
+  int _pillTaps = 0;
+
+  Future<void> _simulateSync() async {
+    if (_syncing) return;
+    setState(() => _syncing = true);
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    if (!mounted) return;
+    setState(() => _syncing = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text('P1 Controls Showcase', style: textTheme.titleMedium),
+        const SizedBox(height: 12),
+        Text('Compact Glass Segmented Control', style: textTheme.bodySmall),
+        const SizedBox(height: 8),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: MorphSegmentedControl<_RangeOption>(
+            compact: true,
+            expand: false,
+            useGlassTrack: true,
+            options: const <MorphSegmentOption<_RangeOption>>[
+              MorphSegmentOption<_RangeOption>(
+                value: _RangeOption.day,
+                label: 'Day',
+                icon: Icons.today_outlined,
+              ),
+              MorphSegmentOption<_RangeOption>(
+                value: _RangeOption.week,
+                label: 'Week',
+                icon: Icons.view_week_outlined,
+              ),
+              MorphSegmentOption<_RangeOption>(
+                value: _RangeOption.month,
+                label: 'Month',
+                icon: Icons.calendar_month_outlined,
+              ),
+            ],
+            selectedValue: _range,
+            onChanged: (value) => setState(() => _range = value),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text('Action Buttons', style: textTheme.bodySmall),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: <Widget>[
+            MorphActionButton(
+              icon: Icons.add,
+              tooltip: 'Primary Circle',
+              prominence: MorphActionButtonProminence.primary,
+              onPressed: _simulateSync,
+            ),
+            MorphActionButton(
+              icon: Icons.sync,
+              tooltip: 'Tonal Circle',
+              prominence: MorphActionButtonProminence.tonal,
+              loading: _syncing,
+              onPressed: _simulateSync,
+            ),
+            MorphActionButton(
+              icon: Icons.tune,
+              tooltip: 'Subtle Circle',
+              prominence: MorphActionButtonProminence.subtle,
+              onPressed: _simulateSync,
+            ),
+            MorphActionButton(
+              icon: Icons.cloud_upload_outlined,
+              label: _syncing ? 'Syncing' : 'Sync Now',
+              prominence: MorphActionButtonProminence.primary,
+              loading: _syncing,
+              onPressed: _simulateSync,
+            ),
+            MorphActionButton(
+              label: 'Secondary',
+              prominence: MorphActionButtonProminence.subtle,
+              onPressed: () => setState(() => _pillTaps += 1),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Text('Pills & Status Badges', style: textTheme.bodySmall),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            for (final tone in MorphPillTone.values)
+              MorphPill(
+                label: tone.name,
+                tone: tone,
+                showDot: true,
+              ),
+            MorphStatusPill(
+              label: _syncing ? 'Syncing...' : 'Synced',
+              tone: _syncing ? MorphPillTone.warning : MorphPillTone.success,
+              loading: _syncing,
+              icon: _syncing ? null : Icons.cloud_done_outlined,
+              onTap: _simulateSync,
+            ),
+            MorphPill(
+              label: 'Taps: $_pillTaps',
+              tone: MorphPillTone.primary,
+              tabularFigures: true,
+              useGlass: true,
+              onTap: () => setState(() => _pillTaps += 1),
+            ),
+          ],
         ),
       ],
     );

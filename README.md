@@ -95,3 +95,36 @@ AdaptiveMorphNavScaffold(
 - `MorphNavThemeData` / `MorphNavScrollBehavior`: Navigation-specific `ThemeExtension` (scroll behavior, expanded/compact dimensions, margins, droplet lens toggle, rail breakpoint) with optional overrides for global `MorphThemeData` fields.
 - `MorphFloatingNavBar`: Dual-island floating dock built on `MorphGlassSurface`, `MorphSlidingPillController`, `MorphSlidingGestureLayer`, and `MorphActionOrb`, supporting Route A/B overflowing liquid droplets, `BackdropGroup` shared blur, RTL mirroring, and compact icon-only mode.
 - `AdaptiveMorphNavScaffold`: Responsive shell switching between `MorphFloatingNavBar` and `NavigationRail` at `railBreakpoint` (default `600dp`) while preserving body widget state and scroll positions, publishing insets to both `MorphChromeInsetsScope` and `MorphNavScope`.
+
+## Controls Suite (`package:morph_ui/controls.dart`)
+
+`controls.dart` provides dual-style interactive controls built directly on `foundation` primitives without any `cupertino_ui` dependency:
+
+```dart
+MorphSegmentedControl<String>(
+  options: const [
+    MorphSegmentOption(value: 'day', label: 'Day', icon: Icons.today_outlined),
+    MorphSegmentOption(value: 'week', label: 'Week', icon: Icons.view_week_outlined),
+  ],
+  selectedValue: _range,
+  onChanged: (value) => setState(() => _range = value),
+)
+
+MorphActionButton(
+  icon: Icons.cloud_upload_outlined,
+  label: 'Sync Now',
+  prominence: MorphActionButtonProminence.primary,
+  onPressed: _sync,
+)
+
+MorphStatusPill(
+  label: 'Synced',
+  tone: MorphPillTone.success,
+  icon: Icons.cloud_done_outlined,
+  onTap: _openSyncSettings,
+)
+```
+
+- `MorphSegmentOption` / `MorphSegmentedControl`: Material 3 tonal outlined segmented bar (optional checkmark, zero blur, native ink ripples) vs Cupertino continuous superellipse sliding track (optional `useGlassTrack`, spring-driven lifted thumb, RTL mirroring, `PointerCancelEvent`-safe drag scrubbing).
+- `MorphActionButton`: `primary`, `tonal`, and `subtle` action buttons in `circle` (delegating icon-only `primary`/`tonal` circles to `MorphActionOrb`) or `capsule` shapes across `small`, `medium`, and `large` presets with loading/disabled handling.
+- `MorphPill` / `MorphStatusPill`: Semantic capsule badges (`neutral`, `primary`, `info`, `success`, `warning`, `error`) supporting status dots, icons, custom leading/trailing slots, tabular figures, `maxWidth` ellipsis, optional Cupertino glass surface, and tap feedback.
