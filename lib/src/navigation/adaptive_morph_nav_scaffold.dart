@@ -1,6 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../foundation/morph_action_orb.dart';
+import '../foundation/morph_chrome_insets_scope.dart';
+import '../foundation/morph_scroll_direction_tracker.dart';
 import '../foundation/morph_theme.dart';
 import 'morph_floating_nav_bar.dart';
 import 'morph_nav_models.dart';
@@ -87,7 +90,7 @@ class MorphNavScope extends InheritedWidget {
 ///
 /// In narrow mode, `Scaffold(extendBody: true)` automatically measures the
 /// bottom floating dock and exposes the inset through
-/// `MediaQuery.padding.bottom` and [MorphNavScope].
+/// `MediaQuery.padding.bottom`, [MorphChromeInsetsScope], and [MorphNavScope].
 class AdaptiveMorphNavScaffold extends StatefulWidget {
   const AdaptiveMorphNavScaffold({
     super.key,
@@ -179,8 +182,8 @@ class AdaptiveMorphNavScaffold extends StatefulWidget {
 
 class _AdaptiveMorphNavScaffoldState extends State<AdaptiveMorphNavScaffold> {
   final GlobalKey _bodyKey = GlobalKey(debugLabel: 'AdaptiveMorphNavBody');
-  bool _isMinimized = false;
-  double _scrollAccumulator = 0.0;
+  late final MorphScrollDirectionTracker _scrollTracker =
+      MorphScrollDirectionTracker(threshold: widget.scrollMinimizeThreshold);
 
   int get _clampedIndex =>
       widget.selectedIndex.clamp(0, widget.destinations.length - 1);
@@ -188,10 +191,10 @@ class _AdaptiveMorphNavScaffoldState extends State<AdaptiveMorphNavScaffold> {
   @override
   void didUpdateWidget(covariant AdaptiveMorphNavScaffold oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _scrollTracker.threshold = widget.scrollMinimizeThreshold;
     if (widget.selectedIndex != oldWidget.selectedIndex ||
         widget.scrollBehavior == MorphNavScrollBehavior.none) {
-      _isMinimized = false;
-      _scrollAccumulator = 0.0;
+      _scrollTracker.reset();
     }
   }
 
@@ -199,41 +202,11 @@ class _AdaptiveMorphNavScaffoldState extends State<AdaptiveMorphNavScaffold> {
     ScrollNotification notification,
     MorphNavScrollBehavior behavior,
   ) {
-    if (behavior == MorphNavScrollBehavior.none ||
-        notification.metrics.axis != Axis.vertical) {
+    if (behavior == MorphNavScrollBehavior.none) {
       return false;
     }
-    if (notification is ScrollUpdateNotification) {
-      final metrics = notification.metrics;
-      if (metrics.pixels <= metrics.minScrollExtent + 4.0) {
-        _scrollAccumulator = 0.0;
-        if (_isMinimized) {
-          setState(() => _isMinimized = false);
-        }
-        return false;
-      }
-      final delta = notification.scrollDelta ?? 0.0;
-      if (delta == 0.0) {
-        return false;
-      }
-      if (metrics.pixels >= metrics.maxScrollExtent && delta > 0) {
-        return false;
-      }
-      if ((delta > 0 && _scrollAccumulator < 0) ||
-          (delta < 0 && _scrollAccumulator > 0)) {
-        _scrollAccumulator = 0.0;
-      }
-      _scrollAccumulator += delta;
-
-      if (_scrollAccumulator >= widget.scrollMinimizeThreshold &&
-          !_isMinimized) {
-        _scrollAccumulator = 0.0;
-        setState(() => _isMinimized = true);
-      } else if (_scrollAccumulator <= -widget.scrollMinimizeThreshold &&
-          _isMinimized) {
-        _scrollAccumulator = 0.0;
-        setState(() => _isMinimized = false);
-      }
+    if (_scrollTracker.handleNotification(notification)) {
+      setState(() {});
     }
     return false;
   }
@@ -262,14 +235,19 @@ class _AdaptiveMorphNavScaffoldState extends State<AdaptiveMorphNavScaffold> {
   }) {
     return Builder(
       builder: (bodyContext) {
-        final bottomInset = MediaQuery.paddingOf(bodyContext).bottom;
-        return MorphNavScope(
-          isUsingRail: isUsingRail,
-          dockBottomInset: bottomInset,
-          isMinimized: isMinimized,
-          child: KeyedSubtree(
-            key: _bodyKey,
-            child: widget.body,
+        final mediaPadding = MediaQuery.paddingOf(bodyContext);
+        return MorphChromeInsetsScope(
+          bottomChromeInset: mediaPadding.bottom,
+          topChromeInset: mediaPadding.top,
+          isBottomChromeMinimized: isMinimized,
+          child: MorphNavScope(
+            isUsingRail: isUsingRail,
+            dockBottomInset: mediaPadding.bottom,
+            isMinimized: isMinimized,
+            child: KeyedSubtree(
+              key: _bodyKey,
+              child: widget.body,
+            ),
           ),
         );
       },
@@ -283,27 +261,6 @@ class _AdaptiveMorphNavScaffoldState extends State<AdaptiveMorphNavScaffold> {
     final interactive = action.isInteractive;
     final fg = isPrimary ? cs.onPrimaryContainer : cs.onSecondaryContainer;
     final bg = isPrimary ? cs.primaryContainer : cs.secondaryContainer;
-
-    final Widget glyph;
-    if (action.loading) {
-      glyph = SizedBox(
-        key: const ValueKey<String>('morph_rail_action_loading'),
-        width: 18,
-        height: 18,
-        child: CircularProgressIndicator(strokeWidth: 2, color: fg),
-      );
-    } else if (action.child != null) {
-      glyph = KeyedSubtree(
-        key: const ValueKey<String>('morph_rail_action_custom'),
-        child: action.child!,
-      );
-    } else {
-      glyph = Icon(
-        action.icon,
-        key: ValueKey<Object>(action.icon),
-        color: action.enabled ? fg : fg.withValues(alpha: 0.38),
-      );
-    }
 
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 12),
@@ -320,18 +277,18 @@ class _AdaptiveMorphNavScaffoldState extends State<AdaptiveMorphNavScaffold> {
                 action.onPressed?.call();
               }
             : null,
-        child: AnimatedSwitcher(
-          duration: disableAnimations
-              ? Duration.zero
-              : const Duration(milliseconds: 180),
-          transitionBuilder: (child, animation) => FadeTransition(
-            opacity: animation,
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.80, end: 1.0).animate(animation),
-              child: child,
-            ),
-          ),
-          child: glyph,
+        child: MorphActionOrb.buildAnimatedGlyph(
+          icon: action.icon,
+          iconColor: fg,
+          enabled: action.enabled,
+          loading: action.loading,
+          disableAnimations: disableAnimations,
+          customChild: action.child,
+          iconSize: 24,
+          loadingIndicatorSize: 18,
+          loadingStrokeWidth: 2,
+          loadingKey: 'morph_rail_action_loading',
+          customKey: 'morph_rail_action_custom',
         ),
       ),
     );
@@ -403,7 +360,8 @@ class _AdaptiveMorphNavScaffoldState extends State<AdaptiveMorphNavScaffold> {
         widget.scrollBehavior ?? navTheme.scrollBehavior;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final isMinimized =
-        effectiveScrollBehavior != MorphNavScrollBehavior.none && _isMinimized;
+        effectiveScrollBehavior != MorphNavScrollBehavior.none &&
+            _scrollTracker.isCollapsed;
 
     final scopedBody = _buildScopedBody(
       isUsingRail: false,
