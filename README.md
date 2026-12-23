@@ -197,3 +197,43 @@ MorphGroupedSection(
 - `MorphEmptyState`: Centered circular badge, title, subtitle, and recovery action (`FilledButton.tonal` vs Cupertino `MorphPressableScale` pill) supporting `isError`, `compact`, and `showCard`.
 - `MorphCollapsibleCard`: Animated expand/collapse card with rotating chevron, optional `summary` / `badge` / `highlighted` emphasis, Cupertino press highlight, and zero-mutation `disableAnimations` degradation.
 - `MorphCollapsibleHeader` / `MorphCollapsibleChevronPosition`: Lightweight standalone collapsible header bar designed for flattened `SliverList.builder` groups (zero child wrapping, preserving lazy rendering), supporting `showSurface`, `highlighted`, `dense`, RTL-aware leading/trailing chevron rotation, and `Semantics(expanded: ...)`.
+
+## App Bar Suite (`package:morph_ui/app_bar.dart`)
+
+`app_bar.dart` completes the visual closure between top navigation chrome and the floating bottom dock:
+
+```dart
+MorphAppBar(
+  scrolledUnderGlass: true,
+  floatingActions: true,
+  title: MorphAppBarTitleButton(
+    icon: Icons.calendar_month_outlined,
+    label: '2026-12',
+    tabularFigures: true,
+    onTap: _openMonthPicker,
+  ),
+  actions: [
+    IconButton(icon: const Icon(Icons.settings_outlined), onPressed: _openSettings),
+  ],
+)
+```
+
+- `MorphAppBar`: Implements `PreferredSizeWidget` with adaptive `centerTitle` (left-aligned in Material 3, centered in Cupertino), `ScrollNotificationObserver`-driven scrolled-under transitions (M3 tonal `surfaceContainer` with zero blur vs Cupertino frosted glass + `0.5dp` hairline overlay), optional `floatingActions` glass capsule in Cupertino, safe `Material` layering, and RTL-aware implied back chevrons.
+- `MorphAppBarTitleButton` / `MorphAppBarTitleButtonVariant`: `capsule` (superellipse pill, optional Cupertino `useGlass`) and `inline` (title + optional `subtitle`) dropdown triggers with tabular figures, `maxWidth` ellipsis protection, RTL mirroring, and deduplicated `Tooltip`/`Semantics` labels.
+
+## Feedback Suite (`package:morph_ui/feedback.dart`)
+
+`feedback.dart` delivers decoupled floating notifications that automatically avoid surrounding floating bottom chrome reported by `MorphChromeInsetsScope`:
+
+```dart
+showMorphToast(
+  context,
+  message: 'Entry archived',
+  tone: MorphToastTone.neutral,
+  actionLabel: 'Undo',
+  onAction: _restoreEntry,
+);
+```
+
+- `MorphToast` / `MorphToastTone` / `MorphToastHandle` / `showMorphToast`: `OverlayEntry`-based single-instance toast (new calls replace any active toast without stacking) supporting `neutral`, `success`, `warning`, and `error` tones, swipe-to-dismiss, auto-dismiss timers, `disableAnimations` degradation, `Semantics(liveRegion: true)`, RTL layout, and automatic lift above narrow expanded/compact/hidden docks, wide `NavigationRail`, safe-area padding, and soft keyboards.
+- Material 3 renders high-contrast zero-blur floating snackbar surfaces; Cupertino renders continuous superellipse frosted glass capsules with semantic indicator dots/icons.

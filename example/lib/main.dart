@@ -76,6 +76,28 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
     });
   }
 
+  Future<void> _openTabPicker(
+    BuildContext context,
+    List<MorphNavDestination> destinations,
+  ) async {
+    final chosen = await showMorphOptionSheet<int>(
+      context: context,
+      title: 'Switch Section',
+      selectedValue: _selectedIndex,
+      options: <MorphOptionItem<int>>[
+        for (var i = 0; i < destinations.length; i++)
+          MorphOptionItem<int>(
+            value: i,
+            label: destinations[i].label,
+            icon: destinations[i].icon,
+          ),
+      ],
+    );
+    if (chosen != null && mounted) {
+      setState(() => _selectedIndex = chosen);
+    }
+  }
+
   ThemeData _buildTheme(Brightness brightness) {
     final seed = _seedColors[_seedIndex];
     return MorphThemePresets.buildTheme(
@@ -173,8 +195,17 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
           onDestinationSelected: (i) => setState(() => _selectedIndex = i),
           onDestinationReselected: _scrollToTop,
           action: action,
-          appBar: AppBar(
-            title: const Text('morph_ui Navigation'),
+          appBar: MorphAppBar(
+            scrolledUnderGlass: true,
+            floatingActions: true,
+            title: Builder(
+              builder: (barContext) => MorphAppBarTitleButton(
+                icon: destinations[_selectedIndex].icon,
+                label: destinations[_selectedIndex].label,
+                tooltip: 'Switch section',
+                onTap: () => _openTabPicker(barContext, destinations),
+              ),
+            ),
             actions: <Widget>[
               IconButton(
                 tooltip: 'Toggle Light / Dark',
@@ -511,6 +542,8 @@ class _ControlsTab extends StatelessWidget {
         const _OverlaysShowcaseSection(),
         const SizedBox(height: 28),
         const _SurfacesShowcaseSection(),
+        const SizedBox(height: 28),
+        const _FeedbackShowcaseSection(),
       ],
     );
   }
@@ -1013,6 +1046,97 @@ class _SurfacesShowcaseSectionState extends State<_SurfacesShowcaseSection> {
           actionIcon:
               _showErrorEmpty ? Icons.refresh_rounded : Icons.warning_amber_rounded,
           onAction: () => setState(() => _showErrorEmpty = !_showErrorEmpty),
+        ),
+      ],
+    );
+  }
+}
+
+class _FeedbackShowcaseSection extends StatelessWidget {
+  const _FeedbackShowcaseSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text('P4 App Bar & Feedback Showcase', style: textTheme.titleMedium),
+        const SizedBox(height: 12),
+        MorphAppBarTitleButton(
+          label: 'Week 8 · Current',
+          subtitle: 'Dec 21 - Dec 27',
+          variant: MorphAppBarTitleButtonVariant.inline,
+          tabularFigures: true,
+          tooltip: 'Preview inline title trigger',
+          onTap: () => showMorphToast(
+            context,
+            message: 'Inline title button tapped',
+            tone: MorphToastTone.neutral,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            MorphActionButton(
+              icon: Icons.info_outline_rounded,
+              label: 'Neutral',
+              prominence: MorphActionButtonProminence.subtle,
+              onPressed: () => showMorphToast(
+                context,
+                message: 'Draft saved locally',
+                tone: MorphToastTone.neutral,
+              ),
+            ),
+            MorphActionButton(
+              icon: Icons.check_circle_outline_rounded,
+              label: 'Success',
+              prominence: MorphActionButtonProminence.tonal,
+              onPressed: () => showMorphToast(
+                context,
+                message: 'Synced with cloud',
+                tone: MorphToastTone.success,
+              ),
+            ),
+            MorphActionButton(
+              icon: Icons.warning_amber_rounded,
+              label: 'Warning',
+              prominence: MorphActionButtonProminence.tonal,
+              onPressed: () => showMorphToast(
+                context,
+                message: '2 pending items need review',
+                tone: MorphToastTone.warning,
+              ),
+            ),
+            MorphActionButton(
+              icon: Icons.error_outline_rounded,
+              label: 'Error',
+              prominence: MorphActionButtonProminence.subtle,
+              onPressed: () => showMorphToast(
+                context,
+                message: 'Connection timed out',
+                tone: MorphToastTone.error,
+              ),
+            ),
+            MorphActionButton(
+              icon: Icons.undo_rounded,
+              label: 'With Action',
+              prominence: MorphActionButtonProminence.primary,
+              onPressed: () => showMorphToast(
+                context,
+                message: 'Item archived',
+                tone: MorphToastTone.neutral,
+                actionLabel: 'Undo',
+                onAction: () => showMorphToast(
+                  context,
+                  message: 'Item restored',
+                  tone: MorphToastTone.success,
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
