@@ -126,4 +126,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('renders custom content slot between subtitle and action button',
+      (tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        style: MorphUiStyle.material,
+        child: MorphEmptyState(
+          icon: Icons.error_outline_rounded,
+          title: 'Engine Failed',
+          subtitle: 'Initialization could not complete.',
+          content: const SelectableText('ERR_FFI_LOAD_FAILED'),
+          actionLabel: 'Retry',
+          onAction: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final subtitleDy =
+        tester.getCenter(find.text('Initialization could not complete.')).dy;
+    final contentDy = tester.getCenter(find.text('ERR_FFI_LOAD_FAILED')).dy;
+    final actionDy = tester.getCenter(find.text('Retry')).dy;
+    expect(contentDy, greaterThan(subtitleDy));
+    expect(actionDy, greaterThan(contentDy));
+  });
 }

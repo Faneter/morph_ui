@@ -158,4 +158,26 @@ void main() {
     final chevronCenter = tester.getCenter(find.byIcon(Icons.chevron_right_rounded));
     expect(iconCenter.dx, greaterThan(chevronCenter.dx));
   });
+
+  testWidgets('Material selected tile uses Ink so ripples draw above tint',
+      (tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        style: MorphUiStyle.material,
+        child: MorphListTile(
+          title: 'Active Row',
+          selected: true,
+          onTap: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(MorphListTile),
+        matching: find.byType(Ink),
+      ),
+      findsOneWidget,
+    );
+  });
 }
