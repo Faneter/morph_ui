@@ -509,6 +509,8 @@ class _ControlsTab extends StatelessWidget {
         const _ControlsShowcaseSection(),
         const SizedBox(height: 28),
         const _OverlaysShowcaseSection(),
+        const SizedBox(height: 28),
+        const _SurfacesShowcaseSection(),
       ],
     );
   }
@@ -867,6 +869,117 @@ class _OverlaysShowcaseSectionState extends State<_OverlaysShowcaseSection> {
               onPressed: _openValidationDialog,
             ),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SurfacesShowcaseSection extends StatefulWidget {
+  const _SurfacesShowcaseSection();
+
+  @override
+  State<_SurfacesShowcaseSection> createState() =>
+      _SurfacesShowcaseSectionState();
+}
+
+class _SurfacesShowcaseSectionState extends State<_SurfacesShowcaseSection> {
+  bool _notificationsEnabled = true;
+  bool _cardExpanded = true;
+  bool _showErrorEmpty = false;
+  int _tileTaps = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text('P3 Surfaces Showcase', style: textTheme.titleMedium),
+        const SizedBox(height: 12),
+        MorphGroupedSection(
+          headerTitle: 'Preferences',
+          headerIcon: Icons.tune_outlined,
+          footerText:
+              'Material renders tonal outlined cards; Cupertino uses iOS inset-grouped sections with 0.5dp inset dividers.',
+          children: <Widget>[
+            MorphListTile(
+              icon: Icons.cloud_sync_outlined,
+              title: 'Sync Status',
+              subtitle: 'Tapped $_tileTaps times',
+              showChevron: true,
+              onTap: () => setState(() => _tileTaps += 1),
+            ),
+            MorphListTile.switchTile(
+              icon: Icons.notifications_outlined,
+              title: 'Notifications',
+              subtitle: 'Push alerts before scheduled items',
+              value: _notificationsEnabled,
+              onChanged: (v) => setState(() => _notificationsEnabled = v),
+            ),
+            MorphListTile(
+              icon: Icons.delete_outline_rounded,
+              title: 'Reset Showcase State',
+              destructive: true,
+              onTap: () => setState(() {
+                _tileTaps = 0;
+                _notificationsEnabled = true;
+                _showErrorEmpty = false;
+              }),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        MorphCollapsibleCard(
+          title: 'Collapsible Group',
+          summary: 'Animated chevron and body size transition',
+          badge: const MorphPill(
+            label: '3 items',
+            size: MorphPillSize.compact,
+            tone: MorphPillTone.primary,
+          ),
+          highlighted: _cardExpanded,
+          expanded: _cardExpanded,
+          onToggle: () => setState(() => _cardExpanded = !_cardExpanded),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              MorphListTile(
+                dense: true,
+                icon: Icons.meeting_room_outlined,
+                title: 'Room A201',
+                subtitle: '120 seats · Multimedia',
+              ),
+              MorphListTile(
+                dense: true,
+                icon: Icons.meeting_room_outlined,
+                title: 'Room A204',
+                subtitle: '60 seats · Seminar',
+              ),
+              MorphListTile(
+                dense: true,
+                icon: Icons.meeting_room_outlined,
+                title: 'Room B108',
+                subtitle: '80 seats · Lecture Hall',
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        MorphEmptyState(
+          icon: _showErrorEmpty
+              ? Icons.error_outline_rounded
+              : Icons.inbox_outlined,
+          title: _showErrorEmpty ? 'Failed to Sync Data' : 'All Caught Up',
+          subtitle: _showErrorEmpty
+              ? 'Check your connection and retry.'
+              : 'Tap below to preview the error state.',
+          isError: _showErrorEmpty,
+          compact: true,
+          actionLabel: _showErrorEmpty ? 'Retry' : 'Preview Error State',
+          actionIcon:
+              _showErrorEmpty ? Icons.refresh_rounded : Icons.warning_amber_rounded,
+          onAction: () => setState(() => _showErrorEmpty = !_showErrorEmpty),
         ),
       ],
     );

@@ -164,3 +164,35 @@ await showMorphDialog<bool>(
 - `showMorphBottomSheet` / `MorphSheetScaffold` / `MorphSheetActionBar`: Unified bottom sheet host consuming keyboard `viewInsets.bottom` once, deduplicating drag handles, providing optional Cupertino circular close button, scrollable body, and RTL-aware pinned action bar.
 - `MorphOptionItem` / `showMorphOptionSheet`: Contiguous section-grouped picker rendering rounded M3 tonal rows vs iOS inset-grouped continuous superellipse cards with hairline dividers, disabled/destructive states, empty fallback, and selected semantics.
 - `showMorphDialog` / `MorphAlertDialog` / `MorphDialogAction` / `MorphDialogErrorBanner`: M3 `Dialog` (zero blur) vs Cupertino `showGeneralDialog` scale-fade alert with classic `0.5dp` hairline divider action bar (side-by-side for 2 actions, stacked for 1 or 3+), optional `useGlass`, and live-region inline error banner.
+
+## Surfaces Suite (`package:morph_ui/surfaces.dart`)
+
+`surfaces.dart` delivers zero-blur dual-style grouped cards, list rows, section headers, empty/error states, and collapsible cards — keeping `Material` inside clipped Cupertino superellipse surfaces so nested `ListTile` / `SwitchListTile` / `InkWell` widgets paint correctly without assertions:
+
+```dart
+MorphGroupedSection(
+  headerTitle: 'Preferences',
+  headerIcon: Icons.tune_outlined,
+  footerText: 'Changes apply immediately.',
+  children: [
+    MorphListTile(
+      icon: Icons.cloud_sync_outlined,
+      title: 'Sync Status',
+      showChevron: true,
+      onTap: _openSync,
+    ),
+    MorphListTile.switchTile(
+      icon: Icons.notifications_outlined,
+      title: 'Notifications',
+      value: _enabled,
+      onChanged: (v) => setState(() => _enabled = v),
+    ),
+  ],
+)
+```
+
+- `MorphSectionHeader`: M3 bold `titleMedium` header with primary icon vs iOS compact muted inset-grouped header (`Semantics(header: true)`).
+- `MorphGroupedSection`: M3 tonal outlined card vs iOS inset-grouped continuous superellipse card with `0.5dp` inset hairline dividers placed strictly between adjacent children.
+- `MorphListTile` / `MorphListTile.switchTile`: M3 `InkWell` ripple vs Cupertino soft press highlight, supporting `showChevron` (RTL-aware), `destructive`, `selected`, `enabled`, `dense`, and full-row adaptive switch toggle.
+- `MorphEmptyState`: Centered circular badge, title, subtitle, and recovery action (`FilledButton.tonal` vs Cupertino `MorphPressableScale` pill) supporting `isError`, `compact`, and `showCard`.
+- `MorphCollapsibleCard`: Animated expand/collapse card with rotating chevron, optional `summary` / `badge` / `highlighted` emphasis, and zero-mutation `disableAnimations` degradation.
