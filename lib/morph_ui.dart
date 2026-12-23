@@ -4,3 +4,4 @@ library;
 export 'controls.dart';
 export 'foundation.dart';
 export 'navigation.dart';
+export 'overlays.dart';
