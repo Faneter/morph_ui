@@ -4,17 +4,18 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import 'morph_liquid_glass_shader.dart';
-import 'morph_nav_theme.dart';
+import 'morph_surface_geometry.dart';
+import 'morph_theme.dart';
 
-/// Pluggable surface chrome used by [MorphFloatingNavBar] islands.
+/// Pluggable surface chrome shared across `morph_ui` components.
 ///
 /// - In [MorphUiStyle.cupertino]:
-///   - Outer drop shadows are rendered via a hollow [PathFillType.evenOdd]
-///     painter so [BackdropFilter] never samples its own shadow into the glass
-///     interior.
-///   - Directional hairline rim highlights paint *after* the tint gradient so
-///     highly saturated orbs (such as a primary blue CTA) never show a muted
-///     inner halo.
+///   - Outer drop shadows are rendered via [MorphHollowShadowPainter] using an
+///     even-odd cutout so [BackdropFilter] never samples its own shadow into
+///     the glass interior.
+///   - Directional hairline rim highlights are rendered by
+///     [MorphGlassRimPainter] *after* the tint gradient so highly saturated
+///     orbs (such as a primary blue CTA) never show a muted inner halo.
 ///   - [MorphGlassEffect.blur]: applies frosted translucency using
 ///     [BackdropFilter.grouped] when inside a [BackdropGroup] with explicit
 ///     [TileMode.clamp].
@@ -55,10 +56,10 @@ class MorphGlassSurface extends StatefulWidget {
   /// Content rendered inside the surface.
   final Widget child;
 
-  /// Optional design style overriding [MorphNavThemeData.style].
+  /// Optional design style overriding [MorphThemeData.style].
   final MorphUiStyle? style;
 
-  /// Optional glass effect overriding [MorphNavThemeData.glassEffect].
+  /// Optional glass effect overriding [MorphThemeData.glassEffect].
   final MorphGlassEffect? glassEffect;
 
   /// Whether the surface is a circle (`CircleBorder` / `ClipOval`) or a
@@ -69,22 +70,22 @@ class MorphGlassSurface extends StatefulWidget {
   /// Blur sigma override for [MorphGlassEffect.blur].
   final double? blurSigma;
 
-  /// Optional override for [MorphNavThemeData.shaderRefraction].
+  /// Optional override for [MorphThemeData.shaderRefraction].
   final double? shaderRefraction;
 
-  /// Optional override for [MorphNavThemeData.shaderBevelWidth].
+  /// Optional override for [MorphThemeData.shaderBevelWidth].
   final double? shaderBevelWidth;
 
-  /// Optional override for [MorphNavThemeData.shaderBlurRadius].
+  /// Optional override for [MorphThemeData.shaderBlurRadius].
   final double? shaderBlurRadius;
 
-  /// Optional override for [MorphNavThemeData.shaderDispersion].
+  /// Optional override for [MorphThemeData.shaderDispersion].
   final double? shaderDispersion;
 
-  /// Optional override for [MorphNavThemeData.shaderRimIntensity].
+  /// Optional override for [MorphThemeData.shaderRimIntensity].
   final double? shaderRimIntensity;
 
-  /// Optional override for [MorphNavThemeData.shaderSaturation].
+  /// Optional override for [MorphThemeData.shaderSaturation].
   final double? shaderSaturation;
 
   /// Optional central lens magnification (`0.0..0.25`) passed to the liquid
@@ -127,7 +128,7 @@ class MorphGlassSurface extends StatefulWidget {
 
   /// Whether Cupertino pill/rounded surfaces use continuous superellipse
   /// corners ([ClipRSuperellipse] and [RoundedSuperellipseBorder]).
-  /// Defaults to [MorphNavThemeData.useSuperellipse].
+  /// Defaults to [MorphThemeData.useSuperellipse].
   final bool? useSuperellipse;
 
   @override
@@ -220,7 +221,7 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
 
   @override
   Widget build(BuildContext context) {
-    final navTheme = MorphNavThemeData.of(context);
+    final morphTheme = MorphThemeData.of(context);
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
@@ -252,9 +253,9 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
       );
     }
 
-    final effectiveEffect = widget.glassEffect ?? navTheme.glassEffect;
-    final effectiveUseSuperellipse =
-        !widget.isCircle && (widget.useSuperellipse ?? navTheme.useSuperellipse);
+    final effectiveEffect = widget.glassEffect ?? morphTheme.glassEffect;
+    final effectiveUseSuperellipse = !widget.isCircle &&
+        (widget.useSuperellipse ?? morphTheme.useSuperellipse);
     final wantsShader = effectiveEffect == MorphGlassEffect.shader;
     _syncShaderLifecycle(wantsShader: wantsShader);
 
@@ -262,8 +263,9 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
         MorphLiquidGlassShader.isSupported &&
         MorphLiquidGlassShader.isLoaded;
 
-    final effectiveSigma = widget.blurSigma ?? navTheme.blurSigma;
-    final effectiveRadius = widget.borderRadius ?? BorderRadius.circular(999);
+    final effectiveSigma = widget.blurSigma ?? morphTheme.blurSigma;
+    final effectiveRadius =
+        widget.borderRadius ?? BorderRadius.circular(morphTheme.pillRadius);
     final gradientColors = widget.cupertinoGradientColors ??
         (canUseShader
             ? (isDark
@@ -303,8 +305,8 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
       colors: gradientColors,
     );
 
-    // Border stroke is rendered by _GlassRimPainter *after* the gradient fill
-    // so tinted orbs never display a washed-out inner halo.
+    // Border stroke is rendered by MorphGlassRimPainter *after* the gradient
+    // fill so tinted orbs never display a washed-out inner halo.
     final Widget fillBox = effectiveUseSuperellipse
         ? DecoratedBox(
             decoration: ShapeDecoration(
@@ -325,7 +327,7 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
           );
 
     final Widget decorated = CustomPaint(
-      foregroundPainter: _GlassRimPainter(
+      foregroundPainter: MorphGlassRimPainter(
         isCircle: widget.isCircle,
         useSuperellipse: effectiveUseSuperellipse,
         borderRadius: effectiveRadius,
@@ -344,24 +346,26 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
       _scheduleRectMeasure();
       final dpr = MediaQuery.devicePixelRatioOf(context);
       final refractionPx =
-          (widget.shaderRefraction ?? navTheme.shaderRefraction) * dpr;
+          (widget.shaderRefraction ?? morphTheme.shaderRefraction) * dpr;
       final bevelPx =
-          (widget.shaderBevelWidth ?? navTheme.shaderBevelWidth) * dpr;
+          (widget.shaderBevelWidth ?? morphTheme.shaderBevelWidth) * dpr;
       final blurPx =
-          (widget.shaderBlurRadius ?? navTheme.shaderBlurRadius) * dpr;
+          (widget.shaderBlurRadius ?? morphTheme.shaderBlurRadius) * dpr;
       final dispersionPx =
-          (widget.shaderDispersion ?? navTheme.shaderDispersion) * dpr;
-      final saturation = widget.shaderSaturation ?? navTheme.shaderSaturation;
+          (widget.shaderDispersion ?? morphTheme.shaderDispersion) * dpr;
+      final saturation =
+          widget.shaderSaturation ?? morphTheme.shaderSaturation;
       final rimIntensity = widget.suppressShaderRim
           ? 0.0
-          : (widget.shaderRimIntensity ?? navTheme.shaderRimIntensity);
+          : (widget.shaderRimIntensity ?? morphTheme.shaderRimIntensity);
       final physicalRect = Rect.fromLTWH(
         _globalLogicalRect.left * dpr,
         _globalLogicalRect.top * dpr,
         _globalLogicalRect.width * dpr,
         _globalLogicalRect.height * dpr,
       );
-      final shader = _shader ??= MorphLiquidGlassShader.program!.fragmentShader();
+      final shader =
+          _shader ??= MorphLiquidGlassShader.program!.fragmentShader();
 
       filtered = LayoutBuilder(
         builder: (context, constraints) {
@@ -417,7 +421,7 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
 
     return CustomPaint(
       key: _surfaceKey,
-      painter: _HollowShadowPainter(
+      painter: MorphHollowShadowPainter(
         shadows: shadows,
         isCircle: widget.isCircle,
         useSuperellipse: effectiveUseSuperellipse,
@@ -426,177 +430,5 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
       ),
       child: clipped,
     );
-  }
-}
-
-Path _buildSurfacePath(
-  Rect rect, {
-  required bool isCircle,
-  required bool useSuperellipse,
-  required BorderRadius borderRadius,
-  required TextDirection textDirection,
-}) {
-  if (isCircle) {
-    return Path()..addOval(rect);
-  }
-  if (useSuperellipse) {
-    return RoundedSuperellipseBorder(borderRadius: borderRadius)
-        .getOuterPath(rect, textDirection: textDirection);
-  }
-  return Path()..addRRect(borderRadius.toRRect(rect));
-}
-
-/// Paints drop shadows strictly outside the surface contour using an even-odd
-/// cutout so `BackdropFilter` never samples its own shadow into the glass.
-class _HollowShadowPainter extends CustomPainter {
-  const _HollowShadowPainter({
-    required this.shadows,
-    required this.isCircle,
-    required this.useSuperellipse,
-    required this.borderRadius,
-    required this.textDirection,
-  });
-
-  final List<BoxShadow> shadows;
-  final bool isCircle;
-  final bool useSuperellipse;
-  final BorderRadius borderRadius;
-  final TextDirection textDirection;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (shadows.isEmpty || size.isEmpty) return;
-    final rect = Offset.zero & size;
-    final shapePath = _buildSurfacePath(
-      rect,
-      isCircle: isCircle,
-      useSuperellipse: useSuperellipse,
-      borderRadius: borderRadius,
-      textDirection: textDirection,
-    );
-
-    double maxMargin = 0.0;
-    for (final s in shadows) {
-      final margin =
-          s.blurRadius * 2.5 + s.spreadRadius.abs() + s.offset.distance + 4.0;
-      if (margin > maxMargin) maxMargin = margin;
-    }
-
-    final cutout = Path()
-      ..fillType = PathFillType.evenOdd
-      ..addRect(rect.inflate(maxMargin))
-      ..addPath(shapePath, Offset.zero);
-
-    canvas.save();
-    canvas.clipPath(cutout);
-    for (final s in shadows) {
-      final paint = s.toPaint();
-      final shadowRect = rect.shift(s.offset).inflate(s.spreadRadius);
-      final shadowPath = _buildSurfacePath(
-        shadowRect,
-        isCircle: isCircle,
-        useSuperellipse: useSuperellipse,
-        borderRadius: borderRadius,
-        textDirection: textDirection,
-      );
-      canvas.drawPath(shadowPath, paint);
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _HollowShadowPainter oldDelegate) {
-    return oldDelegate.isCircle != isCircle ||
-        oldDelegate.useSuperellipse != useSuperellipse ||
-        oldDelegate.borderRadius != borderRadius ||
-        oldDelegate.textDirection != textDirection ||
-        oldDelegate.shadows != shadows;
-  }
-}
-
-/// Paints a smooth directional hairline specular rim *above* the glass tint
-/// gradient, plus a subtle outer contour on light flat backgrounds.
-class _GlassRimPainter extends CustomPainter {
-  const _GlassRimPainter({
-    required this.isCircle,
-    required this.useSuperellipse,
-    required this.borderRadius,
-    required this.textDirection,
-    required this.isRtl,
-    required this.isDark,
-    required this.drawOuterContour,
-    required this.rimColor,
-    required this.rimWidth,
-  });
-
-  final bool isCircle;
-  final bool useSuperellipse;
-  final BorderRadius borderRadius;
-  final TextDirection textDirection;
-  final bool isRtl;
-  final bool isDark;
-  final bool drawOuterContour;
-  final Color rimColor;
-  final double rimWidth;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.isEmpty) return;
-    final rect = Offset.zero & size;
-
-    final insetRect = rect.deflate(rimWidth * 0.5 + 0.35);
-    final rimPath = _buildSurfacePath(
-      insetRect,
-      isCircle: isCircle,
-      useSuperellipse: useSuperellipse,
-      borderRadius: borderRadius,
-      textDirection: textDirection,
-    );
-
-    final start = isRtl ? Alignment.topRight : Alignment.topLeft;
-    final end = isRtl ? Alignment.bottomLeft : Alignment.bottomRight;
-    final baseAlpha = rimColor.a;
-    final rimPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = rimWidth
-      ..shader = LinearGradient(
-        begin: start,
-        end: end,
-        colors: <Color>[
-          rimColor.withValues(alpha: (baseAlpha * 1.05).clamp(0.0, 1.0)),
-          rimColor.withValues(alpha: (baseAlpha * 0.36).clamp(0.0, 1.0)),
-          rimColor.withValues(alpha: (baseAlpha * 0.72).clamp(0.0, 1.0)),
-        ],
-        stops: const <double>[0.0, 0.50, 1.0],
-      ).createShader(rect);
-    canvas.drawPath(rimPath, rimPaint);
-
-    if (drawOuterContour) {
-      final outerPath = _buildSurfacePath(
-        rect.deflate(0.35),
-        isCircle: isCircle,
-        useSuperellipse: useSuperellipse,
-        borderRadius: borderRadius,
-        textDirection: textDirection,
-      );
-      final contourPaint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.75
-        ..color = const Color(0xFF1E2942).withValues(alpha: 0.075);
-      canvas.drawPath(outerPath, contourPaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _GlassRimPainter oldDelegate) {
-    return oldDelegate.isCircle != isCircle ||
-        oldDelegate.useSuperellipse != useSuperellipse ||
-        oldDelegate.borderRadius != borderRadius ||
-        oldDelegate.textDirection != textDirection ||
-        oldDelegate.isRtl != isRtl ||
-        oldDelegate.isDark != isDark ||
-        oldDelegate.drawOuterContour != drawOuterContour ||
-        oldDelegate.rimColor != rimColor ||
-        oldDelegate.rimWidth != rimWidth;
   }
 }

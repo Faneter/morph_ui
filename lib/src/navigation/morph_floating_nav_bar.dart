@@ -6,8 +6,9 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'morph_glass_surface.dart';
-import 'morph_liquid_glass_shader.dart';
+import '../foundation/morph_glass_surface.dart';
+import '../foundation/morph_liquid_glass_shader.dart';
+import '../foundation/morph_theme.dart';
 import 'morph_nav_models.dart';
 import 'morph_nav_theme.dart';
 
