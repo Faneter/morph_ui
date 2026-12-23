@@ -544,6 +544,8 @@ class _ControlsTab extends StatelessWidget {
         const _SurfacesShowcaseSection(),
         const SizedBox(height: 28),
         const _FeedbackShowcaseSection(),
+        const SizedBox(height: 28),
+        const _PickersInputsShowcaseSection(),
       ],
     );
   }
@@ -1135,6 +1137,165 @@ class _FeedbackShowcaseSection extends StatelessWidget {
                   tone: MorphToastTone.success,
                 ),
               ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _PickersInputsShowcaseSection extends StatefulWidget {
+  const _PickersInputsShowcaseSection();
+
+  @override
+  State<_PickersInputsShowcaseSection> createState() =>
+      _PickersInputsShowcaseSectionState();
+}
+
+class _PickersInputsShowcaseSectionState
+    extends State<_PickersInputsShowcaseSection> {
+  String _filterType = 'all';
+  bool _hasActiveTag = true;
+  String _quickDate = 'today';
+  String _building = 'all';
+  MorphMonth _selectedMonth = MorphMonth.fromDateTime(DateTime.now());
+  DateTime _selectedDate = DateTime.now();
+  TimeOfDay _selectedTime = const TimeOfDay(hour: 9, minute: 30);
+
+  String _formatDate(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  String _formatTime(TimeOfDay t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  Future<void> _pickMonth() async {
+    final picked = await showMorphMonthPicker(
+      context: context,
+      initialMonth: _selectedMonth,
+      hasDataIndicator: (m) => m.month.isOdd,
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedMonth = picked);
+      showMorphToast(context, message: 'Month: ${picked.formatIso()}');
+    }
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showMorphDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2035),
+      title: 'Select Date',
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedDate = picked);
+      showMorphToast(context, message: 'Date: ${_formatDate(picked)}');
+    }
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showMorphTimePicker(
+      context: context,
+      initialTime: _selectedTime,
+      minuteInterval: 5,
+      title: 'Select Time',
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedTime = picked);
+      showMorphToast(context, message: 'Time: ${_formatTime(picked)}');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text('P5 Inputs & Pickers Showcase', style: textTheme.titleMedium),
+        const SizedBox(height: 12),
+        MorphFilterChipBar<String>(
+          selectedValue: _filterType,
+          onSelected: (v) => setState(() => _filterType = v),
+          options: <MorphFilterChipOption<String>>[
+            const MorphFilterChipOption<String>(value: 'all', label: 'All'),
+            const MorphFilterChipOption<String>(
+              value: 'expense',
+              label: 'Expense',
+              icon: Icons.south_east_rounded,
+            ),
+            const MorphFilterChipOption<String>(
+              value: 'income',
+              label: 'Income',
+              icon: Icons.north_east_rounded,
+            ),
+            if (_hasActiveTag)
+              MorphFilterChipOption<String>(
+                value: 'tag',
+                label: '#Travel',
+                removable: true,
+                onDeleted: () => setState(() => _hasActiveTag = false),
+              ),
+          ],
+          trailing: !_hasActiveTag
+              ? MorphPill(
+                  label: 'Restore tag',
+                  size: MorphPillSize.compact,
+                  onTap: () => setState(() => _hasActiveTag = true),
+                )
+              : null,
+        ),
+        const SizedBox(height: 12),
+        MorphFilterChipBar<String>(
+          scrollable: false,
+          expanded: true,
+          dense: true,
+          selectedValue: _quickDate,
+          onSelected: (v) => setState(() => _quickDate = v),
+          options: const <MorphFilterChipOption<String>>[
+            MorphFilterChipOption<String>(value: 'today', label: 'Today'),
+            MorphFilterChipOption<String>(value: 'tmr', label: 'Tomorrow'),
+            MorphFilterChipOption<String>(value: 'day2', label: 'In 2 Days'),
+          ],
+        ),
+        const SizedBox(height: 12),
+        MorphSelectField<String>(
+          label: 'Building Filter',
+          icon: Icons.apartment_rounded,
+          selectedValue: _building,
+          active: _building != 'all',
+          options: const <MorphOptionItem<String>>[
+            MorphOptionItem<String>(value: 'all', label: 'All Buildings'),
+            MorphOptionItem<String>(value: 'sci', label: 'Science Hall'),
+            MorphOptionItem<String>(value: 'lib', label: 'Main Library'),
+            MorphOptionItem<String>(value: 'eng', label: 'Engineering Block'),
+          ],
+          onChanged: (v) => setState(() => _building = v),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            MorphActionButton(
+              icon: Icons.calendar_view_month_rounded,
+              label: _selectedMonth.formatIso(),
+              prominence: MorphActionButtonProminence.tonal,
+              onPressed: _pickMonth,
+            ),
+            MorphActionButton(
+              icon: Icons.calendar_today_outlined,
+              label: _formatDate(_selectedDate),
+              prominence: MorphActionButtonProminence.tonal,
+              onPressed: _pickDate,
+            ),
+            MorphActionButton(
+              icon: Icons.schedule_rounded,
+              label: _formatTime(_selectedTime),
+              prominence: MorphActionButtonProminence.tonal,
+              onPressed: _pickTime,
             ),
           ],
         ),

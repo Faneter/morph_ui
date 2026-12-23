@@ -237,3 +237,61 @@ showMorphToast(
 
 - `MorphToast` / `MorphToastTone` / `MorphToastHandle` / `showMorphToast`: `OverlayEntry`-based single-instance toast (new calls replace any active toast without stacking) supporting `neutral`, `success`, `warning`, and `error` tones, swipe-to-dismiss, auto-dismiss timers, `disableAnimations` degradation, `Semantics(liveRegion: true)`, RTL layout, and automatic lift above narrow expanded/compact/hidden docks, wide `NavigationRail`, safe-area padding, and soft keyboards.
 - Material 3 renders high-contrast zero-blur floating snackbar surfaces; Cupertino renders continuous superellipse frosted glass capsules with semantic indicator dots/icons.
+
+## Inputs Suite (`package:morph_ui/inputs.dart`)
+
+`inputs.dart` provides dual-style zero-blur select triggers and filter/quick-pill bars:
+
+```dart
+MorphSelectField<String>(
+  label: 'Building',
+  icon: Icons.apartment_rounded,
+  selectedValue: _building,
+  active: _building != 'all',
+  options: const [
+    MorphOptionItem(value: 'all', label: 'All Buildings'),
+    MorphOptionItem(value: 'sci', label: 'Science Hall'),
+  ],
+  onChanged: (v) => setState(() => _building = v),
+)
+
+MorphFilterChipBar<String>(
+  selectedValue: _filter,
+  onSelected: (v) => setState(() => _filter = v),
+  options: const [
+    MorphFilterChipOption(value: 'all', label: 'All'),
+    MorphFilterChipOption(value: 'expense', label: 'Expense'),
+  ],
+)
+```
+
+- `MorphSelectField`: Compact (`40dp`) or regular (`48dp`) dropdown trigger opening `showMorphOptionSheet` (or a custom `onTap`), supporting `active` filter accent, disabled state, ellipsis truncation, deduplicated `Tooltip`/`Semantics`, and RTL mirroring.
+- `MorphFilterChipOption` / `MorphFilterChipBar`: Supports single-select (`selectedValue`), multi-select (`selectedValues`), removable chips (`removable` + `onDeleted`), scrollable horizontal strips, equal-width expanded quick-pill rows (`scrollable: false, expanded: true`), and RTL mirroring.
+
+## Pickers Suite (`package:morph_ui/pickers.dart`)
+
+`pickers.dart` provides pure-Dart adaptive month, date, and time pickers with zero `cupertino_ui` dependency:
+
+```dart
+final month = await showMorphMonthPicker(
+  context: context,
+  initialMonth: const MorphMonth(2026, 12),
+  hasDataIndicator: (m) => _monthsWithData.contains(m),
+);
+
+final date = await showMorphDatePicker(
+  context: context,
+  initialDate: DateTime.now(),
+  firstDate: DateTime(2020),
+  lastDate: DateTime(2035),
+);
+
+final time = await showMorphTimePicker(
+  context: context,
+  initialTime: const TimeOfDay(hour: 9, minute: 30),
+  minuteInterval: 5,
+);
+```
+
+- `MorphMonth` / `MorphMonthPickerDialog` / `showMorphMonthPicker`: 3×4 year/month grid built on `MorphAlertDialog` with RTL-aware year stepping, inline `YearPicker` switching, current-month outline highlight, and optional data indicator dots.
+- `showMorphDatePicker` / `showMorphTimePicker`: Delegates to native M3 `showDatePicker`/`showTimePicker` in Material mode (zero blur) and renders pure-Dart `ListWheelScrollView` bottom sheets in Cupertino mode with dynamic leap-year/boundary clamping and 12h/24h `minuteInterval` support.
