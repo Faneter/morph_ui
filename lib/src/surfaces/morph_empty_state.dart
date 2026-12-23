@@ -11,6 +11,7 @@ class MorphEmptyState extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
+    this.content,
     this.icon,
     this.iconWidget,
     this.actionLabel,
@@ -30,6 +31,10 @@ class MorphEmptyState extends StatelessWidget {
 
   /// Optional supporting explanation rendered beneath [title].
   final String? subtitle;
+
+  /// Optional custom widget (such as selectable error details or status pills)
+  /// rendered between [subtitle] and the action button.
+  final Widget? content;
 
   /// Optional icon rendered inside a circular badge above [title].
   final IconData? icon;
@@ -177,7 +182,7 @@ class MorphEmptyState extends StatelessWidget {
       }
     }
 
-    final content = Padding(
+    final body = Padding(
       padding: effectivePadding,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -205,6 +210,10 @@ class MorphEmptyState extends StatelessWidget {
               ),
             ),
           ],
+          if (content != null) ...<Widget>[
+            SizedBox(height: compact ? 10 : 12),
+            content!,
+          ],
           if (actionButton != null) ...<Widget>[
             SizedBox(height: compact ? 12 : 16),
             actionButton,
@@ -214,7 +223,7 @@ class MorphEmptyState extends StatelessWidget {
     );
 
     if (!showCard) {
-      return Center(child: content);
+      return Center(child: body);
     }
 
     final cardRadius = BorderRadius.circular(morphTheme.cardRadius);
@@ -230,7 +239,7 @@ class MorphEmptyState extends StatelessWidget {
           ),
         ),
         clipBehavior: Clip.antiAlias,
-        child: content,
+        child: body,
       );
     }
 
@@ -245,7 +254,7 @@ class MorphEmptyState extends StatelessWidget {
       shape: effectiveSuperellipse
           ? RoundedSuperellipseBorder(borderRadius: cardRadius, side: side)
           : RoundedRectangleBorder(borderRadius: cardRadius, side: side),
-      child: content,
+      child: body,
     );
 
     return effectiveSuperellipse

@@ -283,7 +283,7 @@ class _MorphListTileState extends State<MorphListTile> {
       final selectedBg = widget.selected
           ? cs.primaryContainer.withValues(alpha: 0.35)
           : Colors.transparent;
-      interactiveTile = ColoredBox(
+      interactiveTile = Ink(
         color: selectedBg,
         child: InkWell(
           onTap: (widget.enabled && widget.onTap != null)

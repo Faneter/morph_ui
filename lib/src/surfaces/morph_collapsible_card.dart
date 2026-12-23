@@ -9,7 +9,7 @@ import '../foundation/morph_theme.dart';
 /// Places [Material] inside the clipped card surface in Cupertino mode so
 /// direct `ListTile` / `InkWell` children inside [child] render without
 /// assertions.
-class MorphCollapsibleCard extends StatelessWidget {
+class MorphCollapsibleCard extends StatefulWidget {
   const MorphCollapsibleCard({
     super.key,
     this.title,
@@ -92,8 +92,15 @@ class MorphCollapsibleCard extends StatelessWidget {
   /// [MorphThemeData.enableHaptics].
   final bool? enableHaptics;
 
+  @override
+  State<MorphCollapsibleCard> createState() => _MorphCollapsibleCardState();
+}
+
+class _MorphCollapsibleCardState extends State<MorphCollapsibleCard> {
+  bool _pressed = false;
+
   void _handleToggle(bool hapticsEnabled) {
-    final callback = onToggle;
+    final callback = widget.onToggle;
     if (callback == null) return;
     if (hapticsEnabled) {
       HapticFeedback.selectionClick();
@@ -108,46 +115,48 @@ class MorphCollapsibleCard extends StatelessWidget {
     final cs = theme.colorScheme;
     final tt = theme.textTheme;
     final isDark = theme.brightness == Brightness.dark;
-    final isCupertino = isMorphCupertino(context, override: style);
+    final isCupertino = isMorphCupertino(context, override: widget.style);
     final effectiveSuperellipse =
-        useSuperellipse ?? morphTheme.useSuperellipse;
-    final hapticsEnabled = enableHaptics ?? morphTheme.enableHaptics;
+        widget.useSuperellipse ?? morphTheme.useSuperellipse;
+    final hapticsEnabled = widget.enableHaptics ?? morphTheme.enableHaptics;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
-    final effectiveDuration = disableAnimations ? Duration.zero : duration;
+    final effectiveDuration =
+        disableAnimations ? Duration.zero : widget.duration;
     final effectiveRadius =
-        borderRadius ?? BorderRadius.circular(morphTheme.cardRadius);
+        widget.borderRadius ?? BorderRadius.circular(morphTheme.cardRadius);
+    final interactive = widget.onToggle != null;
 
-    final effectiveHeaderPadding = headerPadding ??
+    final effectiveHeaderPadding = widget.headerPadding ??
         const EdgeInsets.symmetric(horizontal: 14, vertical: 12);
     final effectiveBodyPadding =
-        bodyPadding ?? const EdgeInsets.fromLTRB(14, 0, 14, 14);
+        widget.bodyPadding ?? const EdgeInsets.fromLTRB(14, 0, 14, 14);
 
     final headerRow = Padding(
       padding: effectiveHeaderPadding,
       child: Row(
         children: <Widget>[
-          if (leading != null) ...<Widget>[
-            leading!,
+          if (widget.leading != null) ...<Widget>[
+            widget.leading!,
             const SizedBox(width: 10),
           ],
           Expanded(
-            child: header ??
+            child: widget.header ??
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      title!,
+                      widget.title!,
                       style: tt.titleMedium?.copyWith(
                         fontSize: isCupertino ? 15.5 : null,
                         fontWeight: FontWeight.w700,
                         color: cs.onSurface,
                       ),
                     ),
-                    if (summary != null) ...<Widget>[
+                    if (widget.summary != null) ...<Widget>[
                       const SizedBox(height: 2),
                       Text(
-                        summary!,
+                        widget.summary!,
                         style: tt.bodySmall?.copyWith(
                           color: cs.onSurfaceVariant,
                         ),
@@ -156,49 +165,63 @@ class MorphCollapsibleCard extends StatelessWidget {
                   ],
                 ),
           ),
-          if (badge != null) ...<Widget>[
+          if (widget.badge != null) ...<Widget>[
             const SizedBox(width: 8),
-            badge!,
+            widget.badge!,
           ],
           const SizedBox(width: 4),
           AnimatedRotation(
-            turns: expanded ? 0.5 : 0.0,
+            turns: widget.expanded ? 0.5 : 0.0,
             duration: effectiveDuration,
             curve: Curves.easeOutCubic,
             child: Icon(
               Icons.expand_more_rounded,
               size: 20,
-              color: highlighted ? cs.primary : cs.onSurfaceVariant,
+              color: widget.highlighted ? cs.primary : cs.onSurfaceVariant,
             ),
           ),
         ],
       ),
     );
 
+    final highlightColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.05);
+
     final interactiveHeader = Semantics(
       button: true,
-      expanded: expanded,
-      enabled: onToggle != null,
+      expanded: widget.expanded,
+      enabled: interactive,
       child: isCupertino
           ? GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: onToggle != null
-                  ? () => _handleToggle(hapticsEnabled)
-                  : null,
-              child: headerRow,
+              onTapDown:
+                  interactive ? (_) => setState(() => _pressed = true) : null,
+              onTapUp:
+                  interactive ? (_) => setState(() => _pressed = false) : null,
+              onTapCancel:
+                  interactive ? () => setState(() => _pressed = false) : null,
+              onTap: interactive ? () => _handleToggle(hapticsEnabled) : null,
+              child: AnimatedContainer(
+                duration: disableAnimations
+                    ? Duration.zero
+                    : const Duration(milliseconds: 80),
+                color: (_pressed && interactive)
+                    ? highlightColor
+                    : Colors.transparent,
+                child: headerRow,
+              ),
             )
           : InkWell(
-              onTap: onToggle != null
-                  ? () => _handleToggle(hapticsEnabled)
-                  : null,
+              onTap: interactive ? () => _handleToggle(hapticsEnabled) : null,
               child: headerRow,
             ),
     );
 
-    final Widget expandedBody = expanded
+    final Widget expandedBody = widget.expanded
         ? Padding(
             padding: effectiveBodyPadding,
-            child: child,
+            child: widget.child,
           )
         : const SizedBox(width: double.infinity, height: 0);
 
@@ -221,14 +244,14 @@ class MorphCollapsibleCard extends StatelessWidget {
       ],
     );
 
-    final borderColor = highlighted
+    final borderColor = widget.highlighted
         ? cs.primary.withValues(alpha: isDark ? 0.50 : 0.35)
         : cs.outlineVariant.withValues(
             alpha: isCupertino ? (isDark ? 0.30 : 0.35) : 0.65,
           );
     final side = BorderSide(
       color: borderColor,
-      width: highlighted
+      width: widget.highlighted
           ? (isCupertino ? 0.9 : 1.0)
           : morphTheme.hairlineWidth,
     );
@@ -236,8 +259,10 @@ class MorphCollapsibleCard extends StatelessWidget {
     final Widget card;
     if (!isCupertino) {
       card = Material(
-        color: backgroundColor ??
-            (highlighted ? cs.surfaceContainer : cs.surfaceContainerLow),
+        color: widget.backgroundColor ??
+            (widget.highlighted
+                ? cs.surfaceContainer
+                : cs.surfaceContainerLow),
         shape: RoundedRectangleBorder(
           borderRadius: effectiveRadius,
           side: side,
@@ -246,7 +271,7 @@ class MorphCollapsibleCard extends StatelessWidget {
         child: column,
       );
     } else {
-      final cupertinoBg = backgroundColor ??
+      final cupertinoBg = widget.backgroundColor ??
           (isDark ? const Color(0xFF1C1C1E) : Colors.white);
       final materialSurface = Material(
         color: cupertinoBg,
@@ -272,9 +297,9 @@ class MorphCollapsibleCard extends StatelessWidget {
             );
     }
 
-    if (margin == EdgeInsets.zero) {
+    if (widget.margin == EdgeInsets.zero) {
       return card;
     }
-    return Padding(padding: margin, child: card);
+    return Padding(padding: widget.margin, child: card);
   }
 }
