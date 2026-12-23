@@ -34,6 +34,12 @@ class MorphChromeInsetsScope extends InheritedWidget {
         MediaQuery.paddingOf(context).bottom;
   }
 
+  /// Returns [bottomInsetOf] plus [extra] margin, convenient for positioning
+  /// floating feedback surfaces (such as toasts) above bottom chrome.
+  static double bottomPaddingOf(BuildContext context, {double extra = 12.0}) {
+    return bottomInsetOf(context) + extra;
+  }
+
   /// Returns the nearest [topChromeInset], falling back to
   /// `MediaQuery.paddingOf(context).top` when no scope is present.
   static double topInsetOf(BuildContext context) {

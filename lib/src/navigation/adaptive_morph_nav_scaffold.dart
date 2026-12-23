@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -232,12 +234,19 @@ class _AdaptiveMorphNavScaffoldState extends State<AdaptiveMorphNavScaffold> {
   Widget _buildScopedBody({
     required bool isUsingRail,
     required bool isMinimized,
+    bool isBottomChromeHidden = false,
   }) {
     return Builder(
       builder: (bodyContext) {
         final mediaPadding = MediaQuery.paddingOf(bodyContext);
+        final viewPadding = MediaQuery.viewPaddingOf(bodyContext);
+        final effectiveBottomChromeInset = isBottomChromeHidden
+            ? viewPadding.bottom
+            : (isUsingRail
+                ? math.max(mediaPadding.bottom, viewPadding.bottom)
+                : mediaPadding.bottom);
         return MorphChromeInsetsScope(
-          bottomChromeInset: mediaPadding.bottom,
+          bottomChromeInset: effectiveBottomChromeInset,
           topChromeInset: mediaPadding.top,
           isBottomChromeMinimized: isMinimized,
           child: MorphNavScope(
@@ -366,6 +375,8 @@ class _AdaptiveMorphNavScaffoldState extends State<AdaptiveMorphNavScaffold> {
     final scopedBody = _buildScopedBody(
       isUsingRail: false,
       isMinimized: isMinimized,
+      isBottomChromeHidden:
+          effectiveScrollBehavior == MorphNavScrollBehavior.hide && isMinimized,
     );
     final body = effectiveScrollBehavior == MorphNavScrollBehavior.none
         ? scopedBody
