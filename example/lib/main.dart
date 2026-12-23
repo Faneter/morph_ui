@@ -77,32 +77,18 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
   }
 
   ThemeData _buildTheme(Brightness brightness) {
-    final isCupertino = _style == MorphUiStyle.cupertino;
-    final isDark = brightness == Brightness.dark;
     final seed = _seedColors[_seedIndex];
-    final scheme = ColorScheme.fromSeed(
+    return MorphThemePresets.buildTheme(
       seedColor: seed,
       brightness: brightness,
-    );
-
-    final effectiveScheme = isCupertino
-        ? scheme.copyWith(
-            surface: isDark ? const Color(0xFF000000) : const Color(0xFFF2F2F7),
-            surfaceContainerLow:
-                isDark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF),
-          )
-        : scheme;
-
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: effectiveScheme,
-      scaffoldBackgroundColor: effectiveScheme.surface,
+      morphTheme: MorphThemeData(
+        style: _style,
+        glassEffect: _glassEffect,
+        useSuperellipse: _useSuperellipse,
+      ),
       extensions: <ThemeExtension<dynamic>>[
         MorphNavThemeData(
-          style: _style,
-          glassEffect: _glassEffect,
           enableDropletLens: _enableDropletLens,
-          useSuperellipse: _useSuperellipse,
           scrollBehavior: _scrollBehavior,
         ),
       ],

@@ -22,19 +22,44 @@ dependency_overrides:
     path: ../morph_ui
 ```
 
-## Navigation Suite
+## Foundation Layer (`package:morph_ui/foundation.dart`)
 
-Configure the active visual language once via `MorphNavThemeData`:
+Configure the global visual language, optical parameters, and semantic radius/hairline tokens once with `MorphThemeData` (or the `MorphThemePresets.buildTheme` / `applyCupertinoDefaults` helpers):
 
 ```dart
-ThemeData(
+ThemeData theme = MorphThemePresets.buildTheme(
+  seedColor: const Color(0xFF007AFF),
+  brightness: Brightness.light,
+  morphTheme: const MorphThemeData(
+    style: MorphUiStyle.cupertino,
+    glassEffect: MorphGlassEffect.blur,
+    useSuperellipse: true,
+  ),
   extensions: const [
-    MorphNavThemeData(style: MorphUiStyle.cupertino),
+    MorphNavThemeData(scrollBehavior: MorphNavScrollBehavior.compact),
   ],
-)
+);
 ```
 
-Wrap top-level destinations with `AdaptiveMorphNavScaffold`:
+Global style and optical fields follow strict resolution precedence for backwards compatibility with `v0.1.x` consumers:
+
+```text
+component explicit override > MorphNavThemeData override > MorphThemeData > library defaults
+```
+
+- `MorphThemeData` / `MorphUiStyle` / `MorphGlassEffect` / `MorphThemePresets` / `isMorphCupertino`: Root `ThemeExtension` carrying style, glass backend, optical shader settings, `enableHaptics`, `defaultSpring`, and semantic tokens (`cardRadius`, `sheetRadius`, `dialogRadius`, `pillRadius`, `hairlineWidth`).
+- `MorphSurfaceGeometry` / `MorphHollowShadowPainter` / `MorphGlassRimPainter`: Shared pill, circle, rounded-rect, and superellipse path builder, even-odd hollow cutout shadow painter, and directional hairline rim painter.
+- `MorphLiquidGlassShader`: Lazy loader and uniform helper for the lightweight optical refraction shader (`lib/shaders/liquid_glass.frag`, slots `2..16`). Call `MorphLiquidGlassShader.prewarm()` early when opting into `MorphGlassEffect.shader`; on Skia, Web, or while loading, `MorphGlassSurface` automatically falls back to grouped Gaussian blur.
+- `MorphGlassSurface`: Pluggable dual-style surface chrome (`Material` tonal surface vs Cupertino frosted blur or liquid glass shader).
+- `stepSpring` / `rubberBand` / `projectReleaseIndex`: Pure Dart damped spring, symmetric hyperbolic overscroll, and velocity projection helpers.
+- `MorphSlidingPillController` / `MorphSlidingGestureLayer`: Coupled 4-state spring controller and RTL-aware pointer/drag gesture layer with `PointerCancelEvent` protection.
+- `MorphPressableScale` / `MorphActionOrb`: Cupertino press-scale feedback wrapper and dual-style circular action orb primitive with shared `buildAnimatedGlyph` transitions.
+- `MorphScrollDirectionTracker` / `MorphChromeInsetsScope`: Vertical scroll collapse/expand state machine and lightweight inherited inset contract enabling decoupled components to avoid floating chrome.
+- `MorphLazyIndexedStack`: Instantiates tabs lazily on first visit and optionally gates hidden tab rebuilds driven by a `Listenable`.
+
+## Navigation Suite (`package:morph_ui/navigation.dart`)
+
+`navigation.dart` re-exports compatible foundation symbols (`MorphUiStyle`, `MorphGlassEffect`, `MorphGlassSurface`, `MorphLiquidGlassShader`, `MorphLazyIndexedStack`, `isMorphCupertino`) alongside navigation APIs:
 
 ```dart
 AdaptiveMorphNavScaffold(
@@ -67,10 +92,6 @@ AdaptiveMorphNavScaffold(
 )
 ```
 
-### Components
-
-- `MorphNavThemeData` / `MorphUiStyle` / `MorphGlassEffect` / `MorphNavScrollBehavior`: `ThemeExtension` controlling Material vs Cupertino style, glass backend (`blur` / `shader`), optical shader parameters (`shaderRefraction`, `shaderBevelWidth`, `shaderBlurRadius`, `shaderDispersion`, `shaderRimIntensity`, `shaderSaturation`), Route B overflowing refractive droplet lens (`enableDropletLens`, default `true`), superellipse corners (`useSuperellipse`, default `true`), scroll-linked dock behavior (`none` / `compact` / `hide`), expanded & compact dimensions (`barHeight`, `compactBarHeight`, `actionButtonSize`, `compactActionButtonSize`), spring physics, haptics, and rail breakpoint.
-- `MorphLiquidGlassShader`: Lazy loader and uniform helper for the lightweight optical refraction shader (`lib/shaders/liquid_glass.frag`, slots `2..16`: 3D quarter-ellipse Snell refraction, continuous disc frost, Rec.709 vibrancy boost, ring-free Blinn-Phong/Fresnel + chroma-gated caustics, and optional central lens magnification for the active droplet). Call `MorphLiquidGlassShader.prewarm()` early when opting into `MorphGlassEffect.shader`; on Skia, Web, or while loading, `MorphGlassSurface` automatically falls back to grouped Gaussian blur.
-- `MorphFloatingNavBar`: Dual-island floating dock with decoupled 3-layer Cupertino architecture, coupled 2nd-order spring physics (press-lift overflow, asymmetric trailing jelly, hyperbolic edge rubber-banding, zero edge jitter), on-demand Route B sibling-layer overflowing refractive droplet (falls back to pure-widget Route A when disabled or unsupported), `PointerCancelEvent` protection, `HapticFeedback`, `BackdropGroup` shared blur sampling, RTL lighting & drag mirroring, compact icon-only mode (`compact`), and optional action orb.
-- `AdaptiveMorphNavScaffold`: Responsive shell switching between `MorphFloatingNavBar` and `NavigationRail` at `railBreakpoint` (default `600dp`) while preserving body widget state and scroll positions. In narrow mode, handles vertical scroll minimization (`scrollBehavior`, `scrollMinimizeThreshold`) and surfaces layout/inset state via `MorphNavScope` (`isUsingRailOf`, `isMinimizedOf`, `bottomPaddingOf`, `contentPaddingOf`).
-- `MorphLazyIndexedStack`: Instantiates tabs lazily on first visit and optionally gates hidden tab rebuilds driven by a `Listenable`.
+- `MorphNavThemeData` / `MorphNavScrollBehavior`: Navigation-specific `ThemeExtension` (scroll behavior, expanded/compact dimensions, margins, droplet lens toggle, rail breakpoint) with optional overrides for global `MorphThemeData` fields.
+- `MorphFloatingNavBar`: Dual-island floating dock built on `MorphGlassSurface`, `MorphSlidingPillController`, `MorphSlidingGestureLayer`, and `MorphActionOrb`, supporting Route A/B overflowing liquid droplets, `BackdropGroup` shared blur, RTL mirroring, and compact icon-only mode.
+- `AdaptiveMorphNavScaffold`: Responsive shell switching between `MorphFloatingNavBar` and `NavigationRail` at `railBreakpoint` (default `600dp`) while preserving body widget state and scroll positions, publishing insets to both `MorphChromeInsetsScope` and `MorphNavScope`.
