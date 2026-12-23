@@ -507,6 +507,8 @@ class _ControlsTab extends StatelessWidget {
         ),
         const SizedBox(height: 28),
         const _ControlsShowcaseSection(),
+        const SizedBox(height: 28),
+        const _OverlaysShowcaseSection(),
       ],
     );
   }
@@ -639,6 +641,230 @@ class _ControlsShowcaseSectionState extends State<_ControlsShowcaseSection> {
               tabularFigures: true,
               useGlass: true,
               onTap: () => setState(() => _pillTaps += 1),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _OverlaysShowcaseSection extends StatefulWidget {
+  const _OverlaysShowcaseSection();
+
+  @override
+  State<_OverlaysShowcaseSection> createState() =>
+      _OverlaysShowcaseSectionState();
+}
+
+class _OverlaysShowcaseSectionState extends State<_OverlaysShowcaseSection> {
+  String _selectedPool = 'daily';
+  String _lastAction = 'No overlay action yet';
+
+  Future<void> _openFormSheet() async {
+    var saving = false;
+    final noteController = TextEditingController();
+    final saved = await showMorphBottomSheet<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) => MorphSheetScaffold(
+          title: 'Quick Entry',
+          subtitle: 'Keyboard-safe sheet scaffold with pinned action bar',
+          footer: MorphSheetActionBar(
+            secondaryLabel: 'Cancel',
+            primaryLabel: saving ? 'Saving...' : 'Save',
+            primaryIcon: Icons.check_rounded,
+            primaryLoading: saving,
+            onSecondary: () => Navigator.of(sheetCtx).pop(false),
+            onPrimary: () async {
+              setSheetState(() => saving = true);
+              await Future<void>.delayed(const Duration(milliseconds: 700));
+              if (!sheetCtx.mounted) return;
+              Navigator.of(sheetCtx).pop(true);
+            },
+          ),
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              TextField(
+                controller: noteController,
+                decoration: const InputDecoration(
+                  labelText: 'Note',
+                  hintText: 'Try opening the soft keyboard',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Current pool: $_selectedPool',
+                style: Theme.of(sheetCtx).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    noteController.dispose();
+    if (!mounted) return;
+    if (saved == true) {
+      setState(() => _lastAction = 'Form sheet saved');
+    }
+  }
+
+  Future<void> _openOptionSheet() async {
+    final result = await showMorphOptionSheet<String>(
+      context: context,
+      title: 'Select Budget Pool',
+      headerNote: 'Grouped options adapt to M3 tonal rows or iOS inset groups',
+      selectedValue: _selectedPool,
+      options: const <MorphOptionItem<String>>[
+        MorphOptionItem<String>(
+          value: 'daily',
+          label: 'Daily Essentials',
+          subtitle: 'Groceries, transit, and meals',
+          icon: Icons.savings_outlined,
+          section: 'Monthly Pools',
+        ),
+        MorphOptionItem<String>(
+          value: 'flex',
+          label: 'Flexible Spending',
+          subtitle: 'Dining out and entertainment',
+          icon: Icons.local_cafe_outlined,
+          section: 'Monthly Pools',
+        ),
+        MorphOptionItem<String>(
+          value: 'travel',
+          label: 'Summer Travel',
+          subtitle: 'Cross-month project fund',
+          icon: Icons.flight_outlined,
+          section: 'Projects',
+        ),
+        MorphOptionItem<String>(
+          value: 'archive',
+          label: 'Archive Pool',
+          icon: Icons.archive_outlined,
+          section: 'Projects',
+          destructive: true,
+        ),
+      ],
+    );
+    if (!mounted || result == null) return;
+    setState(() {
+      _selectedPool = result;
+      _lastAction = 'Selected option: $result';
+    });
+  }
+
+  Future<void> _openDestructiveDialog() async {
+    final confirmed = await showMorphDialog<bool>(
+      context: context,
+      builder: (ctx) => MorphAlertDialog(
+        icon: Icon(
+          Icons.warning_amber_rounded,
+          color: Theme.of(ctx).colorScheme.error,
+        ),
+        title: 'Clear Local Cache?',
+        message: 'Cached entries and offline drafts will be permanently removed.',
+        actions: <MorphDialogAction>[
+          MorphDialogAction(
+            label: 'Cancel',
+            onPressed: () => Navigator.of(ctx).pop(false),
+          ),
+          MorphDialogAction(
+            label: 'Clear',
+            isDestructive: true,
+            onPressed: () => Navigator.of(ctx).pop(true),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (confirmed == true) {
+      setState(() => _lastAction = 'Confirmed destructive dialog');
+    }
+  }
+
+  Future<void> _openValidationDialog() async {
+    final controller = TextEditingController();
+    String? error;
+    await showMorphDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) => MorphAlertDialog(
+          title: 'Rename Workspace',
+          useGlass: true,
+          content: TextField(
+            controller: controller,
+            decoration: const InputDecoration(
+              labelText: 'Workspace name',
+              hintText: 'Leave empty to test error banner',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          errorMessage: error,
+          actions: <MorphDialogAction>[
+            MorphDialogAction(
+              label: 'Cancel',
+              onPressed: () => Navigator.of(dialogCtx).pop(),
+            ),
+            MorphDialogAction(
+              label: 'Save',
+              isDefault: true,
+              onPressed: () {
+                if (controller.text.trim().isEmpty) {
+                  setDialogState(() => error = 'Name cannot be empty.');
+                  return;
+                }
+                setState(
+                  () => _lastAction = 'Renamed to: ${controller.text.trim()}',
+                );
+                Navigator.of(dialogCtx).pop();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text('P2 Overlays Showcase', style: textTheme.titleMedium),
+        const SizedBox(height: 6),
+        Text(_lastAction, style: textTheme.bodySmall),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: <Widget>[
+            MorphActionButton(
+              icon: Icons.edit_note_rounded,
+              label: 'Form Sheet',
+              prominence: MorphActionButtonProminence.tonal,
+              onPressed: _openFormSheet,
+            ),
+            MorphActionButton(
+              icon: Icons.checklist_rounded,
+              label: 'Option Sheet',
+              prominence: MorphActionButtonProminence.tonal,
+              onPressed: _openOptionSheet,
+            ),
+            MorphActionButton(
+              icon: Icons.delete_outline_rounded,
+              label: 'Confirm Dialog',
+              prominence: MorphActionButtonProminence.subtle,
+              onPressed: _openDestructiveDialog,
+            ),
+            MorphActionButton(
+              icon: Icons.error_outline_rounded,
+              label: 'Error Dialog',
+              prominence: MorphActionButtonProminence.subtle,
+              onPressed: _openValidationDialog,
             ),
           ],
         ),

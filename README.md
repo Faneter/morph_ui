@@ -128,3 +128,39 @@ MorphStatusPill(
 - `MorphSegmentOption` / `MorphSegmentedControl`: Material 3 tonal outlined segmented bar (optional checkmark, zero blur, native ink ripples) vs Cupertino continuous superellipse sliding track (optional `useGlassTrack`, spring-driven lifted thumb, RTL mirroring, `PointerCancelEvent`-safe drag scrubbing).
 - `MorphActionButton`: `primary`, `tonal`, and `subtle` action buttons in `circle` (delegating icon-only `primary`/`tonal` circles to `MorphActionOrb`) or `capsule` shapes across `small`, `medium`, and `large` presets with loading/disabled handling.
 - `MorphPill` / `MorphStatusPill`: Semantic capsule badges (`neutral`, `primary`, `info`, `success`, `warning`, `error`) supporting status dots, icons, custom leading/trailing slots, tabular figures, `maxWidth` ellipsis, optional Cupertino glass surface, and tap feedback.
+
+## Overlays Suite (`package:morph_ui/overlays.dart`)
+
+`overlays.dart` delivers dual-style modal sheets, grouped single-select pickers, and alert dialogs with keyboard inset deduplication and zero backdrop blur in Material mode:
+
+```dart
+final picked = await showMorphOptionSheet<String>(
+  context: context,
+  title: 'Select Pool',
+  selectedValue: _pool,
+  options: const [
+    MorphOptionItem(value: 'daily', label: 'Daily Essentials', section: 'Monthly'),
+    MorphOptionItem(value: 'travel', label: 'Travel Fund', section: 'Projects'),
+  ],
+);
+
+await showMorphDialog<bool>(
+  context: context,
+  builder: (ctx) => MorphAlertDialog(
+    title: 'Clear Cache?',
+    message: 'This action cannot be undone.',
+    actions: [
+      MorphDialogAction(label: 'Cancel', onPressed: () => Navigator.of(ctx).pop(false)),
+      MorphDialogAction(
+        label: 'Clear',
+        isDestructive: true,
+        onPressed: () => Navigator.of(ctx).pop(true),
+      ),
+    ],
+  ),
+);
+```
+
+- `showMorphBottomSheet` / `MorphSheetScaffold` / `MorphSheetActionBar`: Unified bottom sheet host consuming keyboard `viewInsets.bottom` once, deduplicating drag handles, providing optional Cupertino circular close button, scrollable body, and RTL-aware pinned action bar.
+- `MorphOptionItem` / `showMorphOptionSheet`: Contiguous section-grouped picker rendering rounded M3 tonal rows vs iOS inset-grouped continuous superellipse cards with hairline dividers, disabled/destructive states, empty fallback, and selected semantics.
+- `showMorphDialog` / `MorphAlertDialog` / `MorphDialogAction` / `MorphDialogErrorBanner`: M3 `Dialog` (zero blur) vs Cupertino `showGeneralDialog` scale-fade alert with classic `0.5dp` hairline divider action bar (side-by-side for 2 actions, stacked for 1 or 3+), optional `useGlass`, and live-region inline error banner.
