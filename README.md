@@ -11,7 +11,7 @@ dependencies:
   morph_ui:
     git:
       url: git@github.com:<your-user>/morph_ui.git
-      ref: v0.7.0
+      ref: v0.7.1
 ```
 
 ### 2. Local development override (`pubspec_overrides.yaml`, gitignored)
@@ -54,7 +54,7 @@ component explicit override > MorphNavThemeData override > MorphThemeData > libr
 - `stepSpring` / `rubberBand` / `projectReleaseIndex`: Pure Dart damped spring, symmetric hyperbolic overscroll, and velocity projection helpers.
 - `MorphSlidingPillController` / `MorphSlidingGestureLayer`: Coupled 4-state spring controller and RTL-aware pointer/drag gesture layer with `PointerCancelEvent` protection.
 - `MorphPressableScale` / `MorphActionOrb`: Cupertino press-scale feedback wrapper and dual-style circular action orb primitive with shared `buildAnimatedGlyph` transitions.
-- `MorphScrollDirectionTracker` / `MorphChromeInsetsScope`: Vertical scroll collapse/expand state machine and lightweight inherited inset contract enabling decoupled components to avoid floating chrome.
+- `MorphScrollDirectionTracker` / `MorphChromeInsetsScope`: Vertical scroll collapse/expand state machine and lightweight inherited inset contract (`topPaddingOf`, `bottomPaddingOf`) enabling decoupled components to avoid floating top and bottom chrome.
 - `MorphLazyIndexedStack`: Instantiates tabs lazily on first visit and optionally gates hidden tab rebuilds driven by a `Listenable`.
 
 ## Navigation Suite (`package:morph_ui/navigation.dart`)
@@ -94,7 +94,7 @@ AdaptiveMorphNavScaffold(
 
 - `MorphNavThemeData` / `MorphNavScrollBehavior`: Navigation-specific `ThemeExtension` (scroll behavior, expanded/compact dimensions, margins, droplet lens toggle, rail breakpoint) with optional overrides for global `MorphThemeData` fields.
 - `MorphFloatingNavBar`: Dual-island floating dock built on `MorphGlassSurface`, `MorphSlidingPillController`, `MorphSlidingGestureLayer`, and `MorphActionOrb`, supporting Route A/B overflowing liquid droplets, `BackdropGroup` shared blur, RTL mirroring, and compact icon-only mode.
-- `AdaptiveMorphNavScaffold`: Responsive shell switching between `MorphFloatingNavBar` and `NavigationRail` at `railBreakpoint` (default `600dp`) while preserving body widget state and scroll positions, publishing insets to both `MorphChromeInsetsScope` and `MorphNavScope`.
+- `AdaptiveMorphNavScaffold`: Responsive shell switching between `MorphFloatingNavBar` and `NavigationRail` at `railBreakpoint` (default `600dp`) while preserving body widget state and scroll positions, supporting `extendBodyBehindAppBar`, and publishing insets to both `MorphChromeInsetsScope` and `MorphNavScope` (`topPaddingOf`, `bottomPaddingOf`, `contentPaddingOf`, `chromePaddingOf`).
 
 ## Controls Suite (`package:morph_ui/controls.dart`)
 
@@ -161,9 +161,9 @@ await showMorphDialog<bool>(
 );
 ```
 
-- `showMorphBottomSheet` / `MorphSheetScaffold` / `MorphSheetActionBar`: Unified bottom sheet host consuming keyboard `viewInsets.bottom` once, deduplicating drag handles, providing optional Cupertino circular close button, scrollable body, and RTL-aware pinned action bar.
-- `MorphOptionItem` / `showMorphOptionSheet`: Contiguous section-grouped picker rendering rounded M3 tonal rows vs iOS inset-grouped continuous superellipse cards with hairline dividers, disabled/destructive states, empty fallback, and selected semantics.
-- `showMorphDialog` / `MorphAlertDialog` / `MorphDialogAction` / `MorphDialogErrorBanner`: M3 `Dialog` (zero blur) vs Cupertino `showGeneralDialog` scale-fade alert with classic `0.5dp` hairline divider action bar (side-by-side for 2 actions, stacked for 1 or 3+), optional `useGlass`, and live-region inline error banner.
+- `showMorphBottomSheet` / `MorphSheetScaffold` / `MorphSheetActionBar`: Unified bottom sheet host consuming keyboard `viewInsets.bottom` once, capping width to `560dp` by default on viewports `>= 600dp` (override with `double.infinity`), deduplicating drag handles, providing optional Cupertino circular close button, scrollable body, and RTL-aware pinned action bar (supporting both `primaryDestructive` and `secondaryDestructive`).
+- `MorphOptionItem` / `showMorphOptionSheet`: Contiguous section-grouped picker rendering rounded M3 tonal rows vs iOS inset-grouped continuous superellipse cards with hairline dividers, disabled/destructive states, `showHeaderWhenEmpty`, empty fallback, and selected semantics.
+- `showMorphDialog` / `MorphAlertDialog` / `MorphDialogAction` / `MorphDialogErrorBanner`: M3 `Dialog` (zero blur) vs Cupertino `showGeneralDialog` scale-fade alert with soft keyboard `viewInsets` avoidance, classic `0.5dp` hairline divider action bar (side-by-side for 2 actions, stacked for 1 or 3+), optional `useGlass`, and live-region inline error banner.
 
 ## Surfaces Suite (`package:morph_ui/surfaces.dart`)
 
@@ -192,8 +192,9 @@ MorphGroupedSection(
 ```
 
 - `MorphSectionHeader`: M3 bold `titleMedium` header with primary icon vs iOS compact muted inset-grouped header (`Semantics(header: true)`).
-- `MorphGroupedSection`: M3 tonal outlined card vs iOS inset-grouped continuous superellipse card with `0.5dp` inset hairline dividers placed strictly between adjacent children.
-- `MorphListTile` / `MorphListTile.switchTile`: M3 `InkWell` ripple vs Cupertino soft press highlight, supporting `showChevron` (RTL-aware), `destructive`, `selected`, `enabled`, `dense`, and full-row adaptive switch toggle.
+- `MorphCard`: Lightweight zero-blur dual-style single card surface (`16dp` M3 tonal outlined card with `InkWell` vs `12dp` Cupertino continuous superellipse card with `0.5dp` hairline border and `MorphPressableScale` tap/long-press feedback).
+- `MorphGroupedSection` / `MorphGroupedDividerIndent`: M3 tonal outlined card vs iOS inset-grouped continuous superellipse card with `0.5dp` hairline dividers (`adaptive`, `none`, or `leadingIcon` preset aligning with icon-bearing tiles) placed strictly between adjacent children.
+- `MorphListTile` / `MorphListTile.switchTile`: M3 `InkWell` ripple vs Cupertino soft press highlight, supporting `showChevron` (RTL-aware), `destructive`, `selected`, `enabled`, `dense`, custom `titleWidget`/`subtitleWidget`, and full-row adaptive switch toggle.
 - `MorphEmptyState`: Centered circular badge, title, subtitle, and recovery action (`FilledButton.tonal` vs Cupertino `MorphPressableScale` pill) supporting `isError`, `compact`, and `showCard`.
 - `MorphCollapsibleCard`: Animated expand/collapse card with rotating chevron, optional `summary` / `badge` / `highlighted` emphasis, Cupertino press highlight, and zero-mutation `disableAnimations` degradation.
 - `MorphCollapsibleHeader` / `MorphCollapsibleChevronPosition`: Lightweight standalone collapsible header bar designed for flattened `SliverList.builder` groups (zero child wrapping, preserving lazy rendering), supporting `showSurface`, `highlighted`, `dense`, RTL-aware leading/trailing chevron rotation, and `Semantics(expanded: ...)`.
@@ -218,7 +219,7 @@ MorphAppBar(
 )
 ```
 
-- `MorphAppBar`: Implements `PreferredSizeWidget` with adaptive `centerTitle` (left-aligned in Material 3, centered in Cupertino), `ScrollNotificationObserver`-driven scrolled-under transitions (M3 tonal `surfaceContainer` with zero blur vs Cupertino frosted glass + `0.5dp` hairline overlay), optional `floatingActions` glass capsule in Cupertino, safe `Material` layering, and RTL-aware implied back chevrons.
+- `MorphAppBar`: Implements `PreferredSizeWidget` with adaptive `centerTitle` (left-aligned in Material 3, centered in Cupertino), `ScrollNotificationObserver`-driven scrolled-under transitions (M3 tonal `surfaceContainer` with zero blur vs Cupertino frosted glass + `0.5dp` hairline overlay — pair with `extendBodyBehindAppBar: true` for real translucent blur), `scrolledUnderResetKey` for tab/segment switches, optional `floatingActions` glass capsule in Cupertino, safe `Material` layering, and RTL-aware implied back chevrons.
 - `MorphAppBarTitleButton` / `MorphAppBarTitleButtonVariant`: `capsule` (superellipse pill, optional Cupertino `useGlass`) and `inline` (title + optional `subtitle`) dropdown triggers with tabular figures, `maxWidth` ellipsis protection, RTL mirroring, and deduplicated `Tooltip`/`Semantics` labels.
 
 ## Feedback Suite (`package:morph_ui/feedback.dart`)
