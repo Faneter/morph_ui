@@ -968,6 +968,122 @@ void main() {
     );
 
     testWidgets(
+      'floating title capsule stays 44dp tall and aligned with action orbs, and non-floating islands do not stretch to 56dp',
+      (tester) async {
+        // 1. Default floating title capsule vs 44x44 trailing orb.
+        await tester.pumpWidget(
+          _wrapApp(
+            style: MorphUiStyle.cupertino,
+            home: Scaffold(
+              appBar: MorphAppBar(
+                centerTitle: false,
+                title: MorphAppBarTitleButton(
+                  icon: Icons.calendar_month_outlined,
+                  label: '2026-12',
+                  tabularFigures: true,
+                  onTap: () {},
+                ),
+                actions: <Widget>[
+                  MorphAppBarButton.icon(
+                    icon: Icons.settings_outlined,
+                    tooltip: 'Settings',
+                    onPressed: () {},
+                  ),
+                ],
+              ),
+              body: const SizedBox.expand(),
+            ),
+          ),
+        );
+
+        final titleSurface = find.descendant(
+          of: find.byType(MorphAppBarTitleButton),
+          matching: find.byType(MorphGlassSurface),
+        );
+        final actionSurface = find.descendant(
+          of: find.byType(MorphAppBarButton),
+          matching: find.byType(MorphGlassSurface),
+        );
+        expect(tester.getSize(titleSurface).height, 44.0);
+        expect(tester.getSize(actionSurface), const Size(44.0, 44.0));
+        expect(
+          tester.getCenter(titleSurface).dy,
+          closeTo(tester.getCenter(actionSurface).dy, 0.01),
+        );
+
+        // 2. Custom backgroundColor floating title capsule also stays 44dp.
+        await tester.pumpWidget(
+          _wrapApp(
+            style: MorphUiStyle.cupertino,
+            home: Scaffold(
+              appBar: MorphAppBar(
+                centerTitle: false,
+                title: MorphAppBarTitleButton(
+                  icon: Icons.calendar_month_outlined,
+                  label: '2026-12',
+                  backgroundColor: Colors.blue.withValues(alpha: 0.2),
+                  onTap: () {},
+                ),
+              ),
+              body: const SizedBox.expand(),
+            ),
+          ),
+        );
+        expect(tester.getSize(titleSurface).height, 44.0);
+
+        // 3. Floating title capsule with subtitle does not overflow or stretch to 56dp.
+        await tester.pumpWidget(
+          _wrapApp(
+            style: MorphUiStyle.cupertino,
+            home: Scaffold(
+              appBar: MorphAppBar(
+                title: MorphAppBarTitleButton(
+                  label: 'Week 8',
+                  subtitle: 'Dec 21 - Dec 27',
+                  onTap: () {},
+                ),
+              ),
+              body: const SizedBox.expand(),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(titleSurface).height, lessThan(56.0));
+        expect(tester.getSize(titleSurface).height, greaterThanOrEqualTo(44.0));
+
+        // 4. Non-floating Material 3 MorphAppBarIsland (circle & capsule) stays 44dp.
+        await tester.pumpWidget(
+          _wrapApp(
+            style: MorphUiStyle.material,
+            home: const Scaffold(
+              appBar: MorphAppBar(
+                centerTitle: false,
+                leading: MorphAppBarIsland(
+                  key: Key('circle_island'),
+                  isCircle: true,
+                  child: Icon(Icons.menu_rounded),
+                ),
+                title: MorphAppBarIsland(
+                  key: Key('capsule_island'),
+                  child: Text('Beta'),
+                ),
+              ),
+              body: SizedBox.expand(),
+            ),
+          ),
+        );
+        expect(
+          tester.getSize(find.byKey(const Key('circle_island'))),
+          const Size(44.0, 44.0),
+        );
+        expect(
+          tester.getSize(find.byKey(const Key('capsule_island'))).height,
+          44.0,
+        );
+      },
+    );
+
+    testWidgets(
       'non-glass Cupertino classic capsule uses ClipRSuperellipse and handles ellipsis overflow',
       (tester) async {
         await tester.pumpWidget(

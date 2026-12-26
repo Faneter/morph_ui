@@ -243,12 +243,13 @@ class MorphAppBarTitleButton extends StatelessWidget
             Colors.white.withValues(alpha: isDark ? 0.22 : 0.70);
 
         final Widget capsule;
-        if (effectiveUseGlass && inFloatingCupertino && backgroundColor == null) {
+        if (effectiveUseGlass && inFloatingCupertino) {
           capsule = ConstrainedBox(
             constraints: BoxConstraints(minHeight: chromeScope!.islandSize),
             child: buildMorphAppBarGlassSurface(
               context: context,
               isCircle: false,
+              backgroundColor: backgroundColor,
               style: MorphUiStyle.cupertino,
               glassEffect: glassEffect,
               useSuperellipse: effectiveSuperellipse,
@@ -256,6 +257,7 @@ class MorphAppBarTitleButton extends StatelessWidget
                 type: MaterialType.transparency,
                 child: Center(
                   widthFactor: 1.0,
+                  heightFactor: 1.0,
                   child: Padding(
                     padding: EdgeInsets.symmetric(
                       horizontal: 13,

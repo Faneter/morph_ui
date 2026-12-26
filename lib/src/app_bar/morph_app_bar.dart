@@ -645,7 +645,7 @@ class _MorphAppBarState extends State<MorphAppBar> {
     } else if (widget.leadingWidth != null) {
       leadingSlot = ConstrainedBox(
         constraints: BoxConstraints.tightFor(width: widget.leadingWidth!),
-        child: isFloatingCupertino
+        child: (isFloatingCupertino || _isSelfSurfacedChrome(resolvedLeading))
             ? Center(child: resolvedLeading)
             : resolvedLeading,
       );
@@ -657,7 +657,9 @@ class _MorphAppBarState extends State<MorphAppBar> {
     } else {
       leadingSlot = ConstrainedBox(
         constraints: const BoxConstraints.tightFor(width: kToolbarHeight),
-        child: resolvedLeading,
+        child: _isSelfSurfacedChrome(resolvedLeading)
+            ? Center(child: resolvedLeading)
+            : resolvedLeading,
       );
     }
 

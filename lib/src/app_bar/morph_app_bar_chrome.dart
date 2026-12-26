@@ -324,17 +324,27 @@ class MorphAppBarIsland extends StatelessWidget implements MorphAppBarChromeItem
             ? InkWell(
                 customBorder: shape,
                 onTap: () => _handleMaterialTap(hapticsEnabled),
-                child: Center(widthFactor: isCircle ? null : 1.0, child: padded),
+                child: Center(
+                  widthFactor: isCircle ? null : 1.0,
+                  heightFactor: isCircle ? null : 1.0,
+                  child: padded,
+                ),
               )
-            : Center(widthFactor: isCircle ? null : 1.0, child: padded),
+            : Center(
+                widthFactor: isCircle ? null : 1.0,
+                heightFactor: isCircle ? null : 1.0,
+                child: padded,
+              ),
       );
-      result = ConstrainedBox(
-        constraints: BoxConstraints(
-          minWidth: isCircle ? effectiveHeight : (minWidth ?? 0.0),
-          minHeight: effectiveHeight,
-        ),
-        child: body,
-      );
+      result = isCircle
+          ? SizedBox.square(dimension: effectiveHeight, child: body)
+          : ConstrainedBox(
+              constraints: BoxConstraints(
+                minWidth: minWidth ?? 0.0,
+                minHeight: effectiveHeight,
+              ),
+              child: body,
+            );
     }
 
     if (onTap != null || semanticLabel != null) {
