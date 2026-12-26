@@ -11,7 +11,7 @@ dependencies:
   morph_ui:
     git:
       url: git@github.com:<your-user>/morph_ui.git
-      ref: v0.7.1
+      ref: v0.8.0
 ```
 
 ### 2. Local development override (`pubspec_overrides.yaml`, gitignored)
@@ -47,7 +47,7 @@ Global style and optical fields follow strict resolution precedence for backward
 component explicit override > MorphNavThemeData override > MorphThemeData > library defaults
 ```
 
-- `MorphThemeData` / `MorphUiStyle` / `MorphGlassEffect` / `MorphThemePresets` / `isMorphCupertino`: Root `ThemeExtension` carrying style, glass backend, optical shader settings, `enableHaptics`, `defaultSpring`, and semantic tokens (`cardRadius`, `sheetRadius`, `dialogRadius`, `pillRadius`, `hairlineWidth`).
+- `MorphThemeData` / `MorphUiStyle` / `MorphGlassEffect` / `MorphAppBarVariant` / `MorphThemePresets` / `isMorphCupertino`: Root `ThemeExtension` carrying style, glass backend, `appBarVariant` (defaults to `MorphAppBarVariant.floating` in Cupertino), optical shader settings, `enableHaptics`, `defaultSpring`, and semantic tokens (`cardRadius`, `sheetRadius`, `dialogRadius`, `pillRadius`, `hairlineWidth`).
 - `MorphSurfaceGeometry` / `MorphHollowShadowPainter` / `MorphGlassRimPainter`: Shared pill, circle, rounded-rect, and superellipse path builder, even-odd hollow cutout shadow painter, and directional hairline rim painter.
 - `MorphLiquidGlassShader`: Lazy loader and uniform helper for the lightweight optical refraction shader (`lib/shaders/liquid_glass.frag`, slots `2..16`). Call `MorphLiquidGlassShader.prewarm()` early when opting into `MorphGlassEffect.shader`; on Skia, Web, or while loading, `MorphGlassSurface` automatically falls back to grouped Gaussian blur.
 - `MorphGlassSurface`: Pluggable dual-style surface chrome (`Material` tonal surface vs Cupertino frosted blur or liquid glass shader).
@@ -205,22 +205,23 @@ MorphGroupedSection(
 
 ```dart
 MorphAppBar(
-  scrolledUnderGlass: true,
-  floatingActions: true,
-  title: MorphAppBarTitleButton(
-    icon: Icons.calendar_month_outlined,
-    label: '2026-12',
-    tabularFigures: true,
-    onTap: _openMonthPicker,
+  title: const Text('Projects'),
+  leading: MorphAppBarButton.icon(
+    icon: Icons.menu_rounded,
+    onPressed: _openMenu,
   ),
   actions: [
-    IconButton(icon: const Icon(Icons.settings_outlined), onPressed: _openSettings),
+    IconButton(icon: const Icon(Icons.search), onPressed: _search),
+    IconButton(icon: const Icon(Icons.more_horiz), onPressed: _more),
   ],
 )
 ```
 
-- `MorphAppBar`: Implements `PreferredSizeWidget` with adaptive `centerTitle` (left-aligned in Material 3, centered in Cupertino), `ScrollNotificationObserver`-driven scrolled-under transitions (M3 tonal `surfaceContainer` with zero blur vs Cupertino frosted glass + `0.5dp` hairline overlay — pair with `extendBodyBehindAppBar: true` for real translucent blur), `scrolledUnderResetKey` for tab/segment switches, optional `floatingActions` glass capsule in Cupertino, safe `Material` layering, and RTL-aware implied back chevrons.
-- `MorphAppBarTitleButton` / `MorphAppBarTitleButtonVariant`: `capsule` (superellipse pill, optional Cupertino `useGlass`) and `inline` (title + optional `subtitle`) dropdown triggers with tabular figures, `maxWidth` ellipsis protection, RTL mirroring, and deduplicated `Tooltip`/`Semantics` labels.
+- `MorphAppBar` / `MorphAppBarVariant` / `MorphAppBarActionsGrouping`: Implements `PreferredSizeWidget` with adaptive `centerTitle` (left-aligned in Material 3, centered in Cupertino), `scrolledUnderResetKey`, RTL-aware implied back/close/drawer actions, and theme-level `MorphThemeData.appBarVariant` switching:
+  - `floating` (default in Cupertino): transparent top bar with 44dp floating liquid-glass islands (using calibrated 44dp shader defaults `bevel=9.0, refraction=5.5` and shared `BackdropGroup` blur), automatic merging of consecutive plain `actions` into a shared capsule (leaving self-surfaced items like `MorphPill` / `MorphAppBarButton` unwrapped), and scroll-driven `showTopScrim` fade protection (transparent at rest).
+  - `classic`: full-width frosted glass bar + `0.5dp` hairline overlay on scroll with optional `floatingActions` capsule.
+- `MorphAppBarButton` / `MorphAppBarGroup` / `MorphAppBarIsland` / `MorphAppBarChromeItem`: Dedicated top-bar chrome primitives rendering 44dp circular orbs, capsule pills (e.g. `✦ Upgrade`), and shared multi-action glass capsules in Cupertino floating mode, degrading cleanly to zero-blur native Material 3 buttons and compact rows.
+- `MorphAppBarTitleButton` / `MorphAppBarTitleButtonVariant`: `capsule` (defaults to glass inside Cupertino `floating` bars; pass `useGlass: false` to disable) and `inline` (title + optional `subtitle`) dropdown triggers with tabular figures, `maxWidth` ellipsis protection, RTL mirroring, and deduplicated `Tooltip`/`Semantics` labels.
 
 ## Feedback Suite (`package:morph_ui/feedback.dart`)
 
