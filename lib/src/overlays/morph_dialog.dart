@@ -103,12 +103,14 @@ class MorphDialogAction {
   bool get isInteractive => enabled && !loading && onPressed != null;
 }
 
-/// Displays a dual-style modal dialog.
+/// Displays a dual-style modal dialog with soft keyboard `viewInsets`
+/// avoidance in both styles.
 ///
 /// - In [MorphUiStyle.material], delegates directly to [showDialog].
 /// - In [MorphUiStyle.cupertino], uses [showGeneralDialog] with a crisp scale
-///   and fade transition (`Duration.zero` when `disableAnimations` is active)
-///   and a guaranteed non-null `barrierLabel`.
+///   and fade transition (`Duration.zero` when `disableAnimations` is active),
+///   keyboard `viewInsets` padding via [AnimatedPadding], and a guaranteed
+///   non-null `barrierLabel`.
 Future<T?> showMorphDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -147,9 +149,31 @@ Future<T?> showMorphDialog<T>({
     routeSettings: routeSettings,
     transitionDuration:
         disableAnimations ? Duration.zero : const Duration(milliseconds: 220),
-    pageBuilder: (dialogContext, _, _) => SafeArea(
-      child: Center(child: builder(dialogContext)),
-    ),
+    pageBuilder: (dialogContext, _, _) {
+      final viewInsets = MediaQuery.viewInsetsOf(dialogContext);
+      final reducedMotion = MediaQuery.disableAnimationsOf(dialogContext);
+      return AnimatedPadding(
+        padding: viewInsets,
+        duration: reducedMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 100),
+        curve: Curves.decelerate,
+        child: MediaQuery.removeViewInsets(
+          removeLeft: true,
+          removeTop: true,
+          removeRight: true,
+          removeBottom: true,
+          context: dialogContext,
+          child: SafeArea(
+            child: Center(
+              child: Builder(
+                builder: (innerContext) => builder(innerContext),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
     transitionBuilder: (dialogContext, animation, _, child) {
       if (disableAnimations) return child;
       final curved = CurvedAnimation(

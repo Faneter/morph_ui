@@ -123,6 +123,7 @@ Future<T?> showMorphOptionSheet<T extends Object>({
   String? headerNote,
   Widget? header,
   Widget? emptyState,
+  bool showHeaderWhenEmpty = true,
   bool showDragHandle = true,
   bool? showCloseButton,
   double maxHeightFactor = 0.78,
@@ -283,7 +284,7 @@ Future<T?> showMorphOptionSheet<T extends Object>({
 
       final Widget listContent;
       if (options.isEmpty) {
-        listContent = emptyState ??
+        final Widget emptyBody = emptyState ??
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 28),
               child: Center(
@@ -293,6 +294,19 @@ Future<T?> showMorphOptionSheet<T extends Object>({
                 ),
               ),
             );
+        if (showHeaderWhenEmpty && header != null) {
+          listContent = ListView(
+            shrinkWrap: true,
+            padding: EdgeInsets.zero,
+            children: <Widget>[
+              header,
+              const SizedBox(height: 12),
+              emptyBody,
+            ],
+          );
+        } else {
+          listContent = emptyBody;
+        }
       } else {
         final entries = <Widget>[
           if (header != null) ...<Widget>[

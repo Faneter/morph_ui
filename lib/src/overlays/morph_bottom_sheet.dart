@@ -61,6 +61,10 @@ class _MorphSheetDragHandle extends StatelessWidget {
 /// Displays a dual-style modal bottom sheet with keyboard inset deduplication,
 /// continuous superellipse top corners in Cupertino mode, and zero backdrop
 /// blur in Material mode.
+///
+/// On viewports with width `>= 600dp`, [maxWidth] defaults to `560.0` so sheets
+/// remain ergonomically readable on tablets and desktops. Pass
+/// `double.infinity` to opt out and span the full viewport width.
 Future<T?> showMorphBottomSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -92,6 +96,9 @@ Future<T?> showMorphBottomSheet<T>({
     useRootNavigator: useRootNavigator,
     barrierColor: barrierColor,
     routeSettings: routeSettings,
+    constraints: maxWidth == null
+        ? null
+        : BoxConstraints(maxWidth: maxWidth),
     builder: (ctx) {
       final morphTheme = MorphThemeData.of(ctx);
       final theme = Theme.of(ctx);
@@ -105,7 +112,10 @@ Future<T?> showMorphBottomSheet<T>({
       );
 
       final bottomInset = MediaQuery.viewInsetsOf(ctx).bottom;
-      final screenHeight = MediaQuery.sizeOf(ctx).height;
+      final screenSize = MediaQuery.sizeOf(ctx);
+      final screenHeight = screenSize.height;
+      final effectiveMaxWidth =
+          maxWidth ?? (screenSize.width >= 600.0 ? 560.0 : double.infinity);
 
       // Consume keyboard bottom inset once at the host wrapper so nested
       // MorphSheetScaffold widgets never double-pad above the soft keyboard.
@@ -178,7 +188,7 @@ Future<T?> showMorphBottomSheet<T>({
         heightFactor: 1.0,
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxWidth: maxWidth ?? double.infinity,
+            maxWidth: effectiveMaxWidth,
           ),
           child: surface,
         ),
@@ -422,6 +432,7 @@ class MorphSheetActionBar extends StatelessWidget {
     this.primaryIcon,
     this.secondaryIcon,
     this.primaryDestructive = false,
+    this.secondaryDestructive = false,
     this.primaryLoading = false,
     this.primaryEnabled = true,
     this.secondaryEnabled = true,
@@ -450,6 +461,9 @@ class MorphSheetActionBar extends StatelessWidget {
 
   /// Styles the primary button with destructive error colors when `true`.
   final bool primaryDestructive;
+
+  /// Styles the secondary button with destructive error colors when `true`.
+  final bool secondaryDestructive;
 
   /// Displays a loading indicator inside the primary button and blocks taps.
   final bool primaryLoading;
@@ -635,6 +649,14 @@ class MorphSheetActionBar extends StatelessWidget {
       final secondaryBtn = OutlinedButton(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(0, 44),
+          foregroundColor: secondaryDestructive ? cs.error : null,
+          side: secondaryDestructive
+              ? BorderSide(
+                  color: secondaryInteractive
+                      ? cs.error.withValues(alpha: 0.55)
+                      : cs.onSurface.withValues(alpha: 0.12),
+                )
+              : null,
         ),
         onPressed: secondaryInteractive
             ? () => _triggerTap(onSecondary, hapticsEnabled)
@@ -689,15 +711,22 @@ class MorphSheetActionBar extends StatelessWidget {
       return Padding(padding: padding, child: primaryBtn);
     }
 
-    final secondaryBg =
-        isDark ? const Color(0xFF2C2C2E) : Colors.white.withValues(alpha: 0.90);
+    final secondaryBg = secondaryDestructive
+        ? cs.error.withValues(alpha: isDark ? 0.18 : 0.11)
+        : (isDark
+            ? const Color(0xFF2C2C2E)
+            : Colors.white.withValues(alpha: 0.90));
+    final secondaryFg = secondaryDestructive ? cs.error : cs.onSurface;
+    final secondaryBorder = secondaryDestructive
+        ? cs.error.withValues(alpha: isDark ? 0.36 : 0.28)
+        : cs.outlineVariant.withValues(alpha: 0.55);
     final secondaryBtn = _buildCupertinoPillButton(
       context: context,
       label: secondaryLabel!,
       icon: secondaryIcon,
       backgroundColor: secondaryBg,
-      foregroundColor: cs.onSurface,
-      borderColor: cs.outlineVariant.withValues(alpha: 0.55),
+      foregroundColor: secondaryFg,
+      borderColor: secondaryBorder,
       interactive: secondaryInteractive,
       loading: false,
       useSuperellipse: useSuperellipse,
