@@ -195,8 +195,10 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
           onDestinationSelected: (i) => setState(() => _selectedIndex = i),
           onDestinationReselected: _scrollToTop,
           action: action,
+          extendBodyBehindAppBar: true,
           appBar: MorphAppBar(
             scrolledUnderGlass: true,
+            scrolledUnderResetKey: _selectedIndex,
             floatingActions: true,
             title: Builder(
               builder: (barContext) => MorphAppBarTitleButton(
@@ -282,9 +284,9 @@ class _ColorfulScrollTab extends StatelessWidget {
     final isRail = MorphNavScope.isUsingRailOf(context);
     return ListView.builder(
       controller: controller,
-      padding: MorphNavScope.contentPaddingOf(
+      padding: MorphNavScope.chromePaddingOf(
         context,
-        const EdgeInsets.fromLTRB(16, 12, 16, 20),
+        base: const EdgeInsets.fromLTRB(16, 12, 16, 20),
       ),
       itemCount: 24,
       itemBuilder: (context, index) {
@@ -388,9 +390,9 @@ class _ControlsTab extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     return ListView(
       controller: controller,
-      padding: MorphNavScope.contentPaddingOf(
+      padding: MorphNavScope.chromePaddingOf(
         context,
-        const EdgeInsets.fromLTRB(16, 12, 16, 20),
+        base: const EdgeInsets.fromLTRB(16, 12, 16, 20),
       ),
       children: <Widget>[
         Text('UI Style', style: textTheme.titleMedium),
@@ -708,7 +710,8 @@ class _OverlaysShowcaseSectionState extends State<_OverlaysShowcaseSection> {
           title: 'Quick Entry',
           subtitle: 'Keyboard-safe sheet scaffold with pinned action bar',
           footer: MorphSheetActionBar(
-            secondaryLabel: 'Cancel',
+            secondaryLabel: 'Discard',
+            secondaryDestructive: true,
             primaryLabel: saving ? 'Saving...' : 'Save',
             primaryIcon: Icons.check_rounded,
             primaryLoading: saving,
@@ -937,8 +940,9 @@ class _SurfacesShowcaseSectionState extends State<_SurfacesShowcaseSection> {
         MorphGroupedSection(
           headerTitle: 'Preferences',
           headerIcon: Icons.tune_outlined,
+          dividerIndentPreset: MorphGroupedDividerIndent.leadingIcon,
           footerText:
-              'Material renders tonal outlined cards; Cupertino uses iOS inset-grouped sections with 0.5dp inset dividers.',
+              'Material renders tonal outlined cards; Cupertino uses iOS inset-grouped sections with 0.5dp icon-aligned dividers.',
           children: <Widget>[
             MorphListTile(
               icon: Icons.cloud_sync_outlined,
@@ -965,6 +969,38 @@ class _SurfacesShowcaseSectionState extends State<_SurfacesShowcaseSection> {
               }),
             ),
           ],
+        ),
+        const SizedBox(height: 16),
+        MorphCard(
+          highlighted: _tileTaps.isOdd,
+          onTap: () => setState(() => _tileTaps += 1),
+          child: Row(
+            children: <Widget>[
+              Icon(
+                Icons.style_outlined,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'MorphCard Surface',
+                      style: textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Zero-blur superellipse card with tactile press scale ($_tileTaps taps)',
+                      style: textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 16),
         MorphCollapsibleCard(
