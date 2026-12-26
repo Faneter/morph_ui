@@ -43,7 +43,9 @@ class MorphListTile extends StatefulWidget {
     this.icon,
     this.iconColor,
     this.title,
+    this.titleWidget,
     this.subtitle,
+    this.subtitleWidget,
     this.trailing,
     this.enabled = true,
     this.dense = false,
@@ -53,12 +55,14 @@ class MorphListTile extends StatefulWidget {
     this.enableHaptics,
     this.semanticLabel,
     required this._toggled,
-  })  : titleWidget = null,
-        subtitleWidget = null,
-        showChevron = false,
+  })  : showChevron = false,
         destructive = false,
         selected = false,
-        onLongPress = null;
+        onLongPress = null,
+        assert(
+          title != null || titleWidget != null,
+          'Either title or titleWidget must be provided.',
+        );
 
   /// Convenience constructor pairing a full-row tap toggle with an adaptive
   /// [Switch.adaptive] trailing control and `Semantics(toggled: value)`.
@@ -67,8 +71,10 @@ class MorphListTile extends StatefulWidget {
     Widget? leading,
     IconData? icon,
     Color? iconColor,
-    required String title,
+    String? title,
+    Widget? titleWidget,
     String? subtitle,
+    Widget? subtitleWidget,
     required bool value,
     required ValueChanged<bool>? onChanged,
     bool enabled = true,
@@ -78,6 +84,10 @@ class MorphListTile extends StatefulWidget {
     bool? enableHaptics,
     String? semanticLabel,
   }) {
+    assert(
+      title != null || titleWidget != null,
+      'Either title or titleWidget must be provided.',
+    );
     final interactive = enabled && onChanged != null;
     return MorphListTile._internal(
       key: key,
@@ -85,7 +95,9 @@ class MorphListTile extends StatefulWidget {
       icon: icon,
       iconColor: iconColor,
       title: title,
+      titleWidget: titleWidget,
       subtitle: subtitle,
+      subtitleWidget: subtitleWidget,
       enabled: enabled,
       dense: dense,
       contentPadding: contentPadding,

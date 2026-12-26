@@ -3,6 +3,21 @@ import 'package:material_ui/material_ui.dart';
 import '../foundation/morph_theme.dart';
 import 'morph_section_header.dart';
 
+/// Preset leading inset strategies for hairline dividers inside
+/// [MorphGroupedSection].
+enum MorphGroupedDividerIndent {
+  /// Adapts automatically: `16.0` in Cupertino mode and `0.0` in Material mode.
+  adaptive,
+
+  /// Full-width divider (`0.0`) in both styles.
+  none,
+
+  /// Aligns with the title start of icon-bearing [MorphListTile] rows:
+  /// `50.0` (`16` horizontal padding + `22` icon + `12` gap) in Cupertino
+  /// mode and `0.0` in Material mode.
+  leadingIcon,
+}
+
 /// Dual-style grouped surface container for settings and structured rows.
 ///
 /// - In [MorphUiStyle.material], renders a tonal outlined card using
@@ -26,6 +41,7 @@ class MorphGroupedSection extends StatelessWidget {
     this.footerText,
     this.showDividers = true,
     this.dividerIndent,
+    this.dividerIndentPreset = MorphGroupedDividerIndent.adaptive,
     this.dividerEndIndent = 0.0,
     this.padding = EdgeInsets.zero,
     this.margin = EdgeInsets.zero,
@@ -61,9 +77,12 @@ class MorphGroupedSection extends StatelessWidget {
   /// Inserts hairline dividers strictly between adjacent [children] when `true`.
   final bool showDividers;
 
-  /// Leading divider inset. Defaults to `16.0` in Cupertino mode and `0.0` in
-  /// Material mode.
+  /// Explicit leading divider inset overriding [dividerIndentPreset].
   final double? dividerIndent;
+
+  /// Semantic preset for the leading divider inset. Ignored when
+  /// [dividerIndent] is non-null.
+  final MorphGroupedDividerIndent dividerIndentPreset;
 
   /// Trailing divider inset.
   final double dividerEndIndent;
@@ -99,7 +118,12 @@ class MorphGroupedSection extends StatelessWidget {
         useSuperellipse ?? morphTheme.useSuperellipse;
     final effectiveRadius =
         borderRadius ?? BorderRadius.circular(morphTheme.cardRadius);
-    final effectiveIndent = dividerIndent ?? (isCupertino ? 16.0 : 0.0);
+    final double presetIndent = switch (dividerIndentPreset) {
+      MorphGroupedDividerIndent.adaptive => isCupertino ? 16.0 : 0.0,
+      MorphGroupedDividerIndent.none => 0.0,
+      MorphGroupedDividerIndent.leadingIcon => isCupertino ? 50.0 : 0.0,
+    };
+    final effectiveIndent = dividerIndent ?? presetIndent;
     final dividerColor =
         cs.outlineVariant.withValues(alpha: isCupertino ? 0.55 : 0.65);
 

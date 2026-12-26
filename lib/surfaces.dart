@@ -4,6 +4,7 @@ library;
 
 export 'foundation.dart'
     show MorphThemeData, MorphUiStyle, isMorphCupertino;
+export 'src/surfaces/morph_card.dart';
 export 'src/surfaces/morph_collapsible_card.dart';
 export 'src/surfaces/morph_collapsible_header.dart';
 export 'src/surfaces/morph_empty_state.dart';

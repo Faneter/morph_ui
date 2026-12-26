@@ -8,6 +8,7 @@ class MorphPressableScale extends StatefulWidget {
     super.key,
     required this.child,
     this.onPressed,
+    this.onLongPress,
     this.enabled = true,
     this.pressedScale = 0.92,
     this.duration = const Duration(milliseconds: 110),
@@ -22,6 +23,9 @@ class MorphPressableScale extends StatefulWidget {
 
   /// Callback invoked on tap release when [enabled] is `true`.
   final VoidCallback? onPressed;
+
+  /// Optional callback invoked on long-press when [enabled] is `true`.
+  final VoidCallback? onLongPress;
 
   /// Whether taps and press animations are active.
   final bool enabled;
@@ -52,7 +56,8 @@ class MorphPressableScale extends StatefulWidget {
 class _MorphPressableScaleState extends State<MorphPressableScale> {
   bool _pressed = false;
 
-  bool get _interactive => widget.enabled && widget.onPressed != null;
+  bool get _interactive =>
+      widget.enabled && (widget.onPressed != null || widget.onLongPress != null);
 
   @override
   void didUpdateWidget(covariant MorphPressableScale oldWidget) {
@@ -63,7 +68,7 @@ class _MorphPressableScaleState extends State<MorphPressableScale> {
   }
 
   void _handleTap() {
-    if (!_interactive) return;
+    if (!widget.enabled || widget.onPressed == null) return;
     if (widget.enableHaptics) {
       if (widget.useSelectionHaptic) {
         HapticFeedback.selectionClick();
@@ -74,17 +79,29 @@ class _MorphPressableScaleState extends State<MorphPressableScale> {
     widget.onPressed?.call();
   }
 
+  void _handleLongPress() {
+    if (!widget.enabled || widget.onLongPress == null) return;
+    if (widget.enableHaptics) {
+      HapticFeedback.lightImpact();
+    }
+    setState(() => _pressed = false);
+    widget.onLongPress?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final interactive = _interactive;
+    final canTap = widget.enabled && widget.onPressed != null;
+    final canLongPress = widget.enabled && widget.onLongPress != null;
 
     return GestureDetector(
       behavior: widget.behavior,
       onTapDown: interactive ? (_) => setState(() => _pressed = true) : null,
       onTapUp: interactive ? (_) => setState(() => _pressed = false) : null,
       onTapCancel: interactive ? () => setState(() => _pressed = false) : null,
-      onTap: interactive ? _handleTap : null,
+      onTap: canTap ? _handleTap : null,
+      onLongPress: canLongPress ? _handleLongPress : null,
       child: AnimatedScale(
         scale: (_pressed && interactive && !disableAnimations)
             ? widget.pressedScale
