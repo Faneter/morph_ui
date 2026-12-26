@@ -11,7 +11,7 @@ dependencies:
   morph_ui:
     git:
       url: git@github.com:<your-user>/morph_ui.git
-      ref: v0.8.1
+      ref: v0.8.2
 ```
 
 ### 2. Local development override (`pubspec_overrides.yaml`, gitignored)
