@@ -608,6 +608,151 @@ void main() {
     );
 
     testWidgets(
+      'floating leading circular orbs stay 44x44 and vertically centered across all leading modes',
+      (tester) async {
+        void expectCenteredOrb() {
+          final surfaceFinder = find.byType(MorphGlassSurface);
+          expect(surfaceFinder, findsOneWidget);
+          final surface = tester.widget<MorphGlassSurface>(surfaceFinder);
+          expect(surface.isCircle, isTrue);
+          expect(tester.getSize(surfaceFinder), const Size(44, 44));
+          final toolbarCenterY =
+              tester.getCenter(find.byType(NavigationToolbar)).dy;
+          final orbCenterY = tester.getCenter(surfaceFinder).dy;
+          expect(orbCenterY, closeTo(toolbarCenterY, 0.01));
+        }
+
+        // 1. Implied drawer orb.
+        await tester.pumpWidget(
+          _wrapApp(
+            style: MorphUiStyle.cupertino,
+            home: const Scaffold(
+              drawer: Drawer(child: Text('Drawer Menu')),
+              appBar: MorphAppBar(title: Text('Drawer')),
+              body: SizedBox.expand(),
+            ),
+          ),
+        );
+        expectCenteredOrb();
+
+        // 2. Custom MorphAppBarButton.icon leading.
+        await tester.pumpWidget(
+          _wrapApp(
+            style: MorphUiStyle.cupertino,
+            home: Scaffold(
+              appBar: MorphAppBar(
+                leading: MorphAppBarButton.icon(
+                  icon: Icons.menu_rounded,
+                  tooltip: 'Menu',
+                  onPressed: () {},
+                ),
+                title: const Text('Button'),
+              ),
+              body: const SizedBox.expand(),
+            ),
+          ),
+        );
+        expectCenteredOrb();
+
+        // 3. Plain IconButton leading auto-wrapped as circular orb.
+        await tester.pumpWidget(
+          _wrapApp(
+            style: MorphUiStyle.cupertino,
+            home: Scaffold(
+              appBar: MorphAppBar(
+                leading: IconButton(
+                  tooltip: 'Info',
+                  icon: const Icon(Icons.info_outline),
+                  onPressed: () {},
+                ),
+                title: const Text('Plain'),
+              ),
+              body: const SizedBox.expand(),
+            ),
+          ),
+        );
+        expectCenteredOrb();
+
+        // 4. Custom leading with explicit leadingWidth: 52.
+        await tester.pumpWidget(
+          _wrapApp(
+            style: MorphUiStyle.cupertino,
+            home: Scaffold(
+              appBar: MorphAppBar(
+                leadingWidth: 52,
+                leading: MorphAppBarButton.icon(
+                  icon: Icons.arrow_back_ios_new_rounded,
+                  tooltip: 'Back',
+                  onPressed: () {},
+                ),
+                title: const Text('Wide'),
+              ),
+              body: const SizedBox.expand(),
+            ),
+          ),
+        );
+        expectCenteredOrb();
+
+        // 5. Implied back orb (pushed route) & 6. implied close orb (fullscreenDialog).
+        await tester.pumpWidget(
+          MaterialApp(
+            themeAnimationDuration: Duration.zero,
+            theme: MorphThemePresets.buildTheme(
+              seedColor: const Color(0xFF007AFF),
+              brightness: Brightness.light,
+              morphTheme: const MorphThemeData(
+                style: MorphUiStyle.cupertino,
+                enableHaptics: false,
+              ),
+            ),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    ElevatedButton(
+                      onPressed: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const Scaffold(
+                            appBar: MorphAppBar(title: Text('Detail')),
+                            body: SizedBox.expand(),
+                          ),
+                        ),
+                      ),
+                      child: const Text('Push Detail'),
+                    ),
+                    ElevatedButton(
+                      onPressed: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          fullscreenDialog: true,
+                          builder: (_) => const Scaffold(
+                            appBar: MorphAppBar(title: Text('Modal')),
+                            body: SizedBox.expand(),
+                          ),
+                        ),
+                      ),
+                      child: const Text('Push Modal'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Push Detail'));
+        await tester.pumpAndSettle();
+        expectCenteredOrb();
+        await tester.tap(find.byIcon(Icons.chevron_left_rounded));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Push Modal'));
+        await tester.pumpAndSettle();
+        expectCenteredOrb();
+      },
+    );
+
+    testWidgets(
       'automaticallyImplyLeading pops route and mirrors Cupertino chevron in RTL',
       (tester) async {
         for (final direction in TextDirection.values) {
