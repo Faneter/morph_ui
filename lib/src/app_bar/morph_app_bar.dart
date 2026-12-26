@@ -36,6 +36,7 @@ class MorphAppBar extends StatefulWidget implements PreferredSizeWidget {
     this.floatingActions = false,
     this.primary = true,
     this.forceScrolledUnder,
+    this.scrolledUnderResetKey,
     this.notificationPredicate = defaultScrollNotificationPredicate,
     this.systemOverlayStyle,
     this.showBottomHairline,
@@ -89,6 +90,11 @@ class MorphAppBar extends StatefulWidget implements PreferredSizeWidget {
 
   /// Enables frosted backdrop blur when scrolled under in Cupertino mode.
   /// Has no blur effect in Material 3 mode.
+  ///
+  /// Pair with `Scaffold(extendBodyBehindAppBar: true)` or
+  /// `AdaptiveMorphNavScaffold(extendBodyBehindAppBar: true)` so scrolling
+  /// content passes beneath the bar for genuine translucency; set to `false`
+  /// when content starts strictly below the bar to avoid no-op GPU blur passes.
   final bool scrolledUnderGlass;
 
   /// When `true` in Cupertino mode, wraps [actions] inside a floating pill
@@ -102,7 +108,15 @@ class MorphAppBar extends StatefulWidget implements PreferredSizeWidget {
   /// tracks vertical scroll notifications via [ScrollNotificationObserver].
   final bool? forceScrolledUnder;
 
+  /// When this value changes (for example, when switching tabs or segments) and
+  /// [forceScrolledUnder] is `null`, clears the cached scrolled-under state so
+  /// newly shown content at offset `0` does not inherit stale scrolled styling.
+  final Object? scrolledUnderResetKey;
+
   /// Filters which [ScrollNotification] events drive the scrolled-under state.
+  ///
+  /// For vertical scrollables nested inside a horizontal `PageView`
+  /// (`depth == 1`), pass `notificationPredicate: (n) => n.metrics.axis == Axis.vertical`.
   final ScrollNotificationPredicate notificationPredicate;
 
   /// Optional status-bar / system UI overlay styling.
@@ -153,6 +167,11 @@ class _MorphAppBarState extends State<MorphAppBar> {
         widget.forceScrolledUnder == null) {
       _scrollNotificationObserver?.removeListener(_handleScrollNotification);
       _scrollNotificationObserver?.addListener(_handleScrollNotification);
+    }
+    if (widget.scrolledUnderResetKey != oldWidget.scrolledUnderResetKey &&
+        widget.forceScrolledUnder == null &&
+        _scrolledUnder) {
+      _scrolledUnder = false;
     }
   }
 

@@ -46,6 +46,13 @@ class MorphChromeInsetsScope extends InheritedWidget {
     return maybeOf(context)?.topChromeInset ?? MediaQuery.paddingOf(context).top;
   }
 
+  /// Returns [topInsetOf] plus [extra] margin, convenient for padding
+  /// scrollable content beneath a floating/translucent top app bar when
+  /// `extendBodyBehindAppBar` is `true`.
+  static double topPaddingOf(BuildContext context, {double extra = 0.0}) {
+    return topInsetOf(context) + extra;
+  }
+
   /// Returns whether enclosing bottom chrome is currently minimized.
   static bool isBottomMinimizedOf(BuildContext context) {
     return maybeOf(context)?.isBottomChromeMinimized ?? false;

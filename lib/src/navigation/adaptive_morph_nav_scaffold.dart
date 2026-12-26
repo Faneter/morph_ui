@@ -67,6 +67,12 @@ class MorphNavScope extends InheritedWidget {
     return MediaQuery.paddingOf(context).bottom + extra;
   }
 
+  /// Recommended top padding for scrollable lists inside
+  /// [AdaptiveMorphNavScaffold.body] when `extendBodyBehindAppBar` is `true`.
+  static double topPaddingOf(BuildContext context, {double extra = 0.0}) {
+    return MediaQuery.paddingOf(context).top + extra;
+  }
+
   /// Returns [base] with `MediaQuery.paddingOf(context).bottom` added to its
   /// bottom edge.
   static EdgeInsets contentPaddingOf(
@@ -75,6 +81,21 @@ class MorphNavScope extends InheritedWidget {
   ]) {
     return base.copyWith(
       bottom: base.bottom + MediaQuery.paddingOf(context).bottom,
+    );
+  }
+
+  /// Returns [base] expanded by the active top and/or bottom safe-area chrome
+  /// insets from `MediaQuery.paddingOf(context)`.
+  static EdgeInsets chromePaddingOf(
+    BuildContext context, {
+    EdgeInsets base = EdgeInsets.zero,
+    bool includeTop = true,
+    bool includeBottom = true,
+  }) {
+    final mediaPadding = MediaQuery.paddingOf(context);
+    return base.copyWith(
+      top: includeTop ? base.top + mediaPadding.top : base.top,
+      bottom: includeBottom ? base.bottom + mediaPadding.bottom : base.bottom,
     );
   }
 
@@ -103,6 +124,7 @@ class AdaptiveMorphNavScaffold extends StatefulWidget {
     required this.body,
     this.action,
     this.appBar,
+    this.extendBodyBehindAppBar = false,
     this.backgroundColor,
     this.railBreakpoint,
     this.railLabelType = NavigationRailLabelType.all,
@@ -144,6 +166,14 @@ class AdaptiveMorphNavScaffold extends StatefulWidget {
 
   /// Optional top app bar shared across dock and rail layouts.
   final PreferredSizeWidget? appBar;
+
+  /// Whether [body] extends behind [appBar] so translucent scrolled-under
+  /// glass surfaces (such as `MorphAppBar(scrolledUnderGlass: true)`) can blur
+  /// real scrolling content.
+  ///
+  /// When `true`, pad scrollable content using [MorphNavScope.topPaddingOf],
+  /// [MorphNavScope.chromePaddingOf], or `MorphChromeInsetsScope.topPaddingOf`.
+  final bool extendBodyBehindAppBar;
 
   /// Optional scaffold background color override.
   final Color? backgroundColor;
@@ -330,36 +360,47 @@ class _AdaptiveMorphNavScaffoldState extends State<AdaptiveMorphNavScaffold> {
       return Scaffold(
         appBar: widget.appBar,
         backgroundColor: widget.backgroundColor,
+        extendBodyBehindAppBar: widget.extendBodyBehindAppBar,
         body: SafeArea(
-          top: widget.appBar == null,
-          child: Row(
-            children: <Widget>[
-              NavigationRail(
-                selectedIndex: index,
-                onDestinationSelected: (i) => _handleRailSelect(context, i),
-                labelType: widget.railLabelType,
-                leading: widget.action == null
-                    ? null
-                    : _buildRailLeadingAction(context, widget.action!),
-                trailing: widget.railTrailing,
-                destinations: widget.destinations
-                    .map(
-                      (d) => NavigationRailDestination(
-                        icon: _buildBadgeIcon(d, selected: false),
-                        selectedIcon: _buildBadgeIcon(d, selected: true),
-                        label: Text(d.label),
-                      ),
-                    )
-                    .toList(growable: false),
-              ),
-              const VerticalDivider(thickness: 1, width: 1),
-              Expanded(
-                child: _buildScopedBody(
-                  isUsingRail: true,
-                  isMinimized: false,
-                ),
-              ),
-            ],
+          top: widget.appBar == null && !widget.extendBodyBehindAppBar,
+          child: Builder(
+            builder: (railBodyContext) {
+              final railTopPad = widget.extendBodyBehindAppBar
+                  ? MediaQuery.paddingOf(railBodyContext).top
+                  : 0.0;
+              return Row(
+                children: <Widget>[
+                  Padding(
+                    padding: EdgeInsets.only(top: railTopPad),
+                    child: NavigationRail(
+                      selectedIndex: index,
+                      onDestinationSelected: (i) => _handleRailSelect(context, i),
+                      labelType: widget.railLabelType,
+                      leading: widget.action == null
+                          ? null
+                          : _buildRailLeadingAction(context, widget.action!),
+                      trailing: widget.railTrailing,
+                      destinations: widget.destinations
+                          .map(
+                            (d) => NavigationRailDestination(
+                              icon: _buildBadgeIcon(d, selected: false),
+                              selectedIcon: _buildBadgeIcon(d, selected: true),
+                              label: Text(d.label),
+                            ),
+                          )
+                          .toList(growable: false),
+                    ),
+                  ),
+                  const VerticalDivider(thickness: 1, width: 1),
+                  Expanded(
+                    child: _buildScopedBody(
+                      isUsingRail: true,
+                      isMinimized: false,
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       );
@@ -423,6 +464,7 @@ class _AdaptiveMorphNavScaffoldState extends State<AdaptiveMorphNavScaffold> {
     return Scaffold(
       appBar: widget.appBar,
       backgroundColor: widget.backgroundColor,
+      extendBodyBehindAppBar: widget.extendBodyBehindAppBar,
       extendBody: true,
       body: body,
       bottomNavigationBar: bottomBar,
