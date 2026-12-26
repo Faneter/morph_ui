@@ -25,6 +25,7 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
 
   MorphUiStyle _style = MorphUiStyle.cupertino;
   MorphGlassEffect _glassEffect = MorphGlassEffect.blur;
+  MorphAppBarVariant _appBarVariant = MorphAppBarVariant.floating;
   bool _enableDropletLens = true;
   MorphNavScrollBehavior _scrollBehavior = MorphNavScrollBehavior.compact;
   bool _useSuperellipse = true;
@@ -106,6 +107,7 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
       morphTheme: MorphThemeData(
         style: _style,
         glassEffect: _glassEffect,
+        appBarVariant: _appBarVariant,
         useSuperellipse: _useSuperellipse,
       ),
       extensions: <ThemeExtension<dynamic>>[
@@ -209,6 +211,17 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
               ),
             ),
             actions: <Widget>[
+              Builder(
+                builder: (barContext) => IconButton(
+                  tooltip: 'Floating AppBar Layouts',
+                  icon: const Icon(Icons.view_quilt_outlined),
+                  onPressed: () => Navigator.of(barContext).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const _FloatingAppBarDemoPage(),
+                    ),
+                  ),
+                ),
+              ),
               IconButton(
                 tooltip: 'Toggle Light / Dark',
                 icon: Icon(
@@ -233,6 +246,7 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
                   controller: _scrollControllers[tabIndex],
                   style: _style,
                   glassEffect: _glassEffect,
+                  appBarVariant: _appBarVariant,
                   enableDropletLens: _enableDropletLens,
                   scrollBehavior: _scrollBehavior,
                   useSuperellipse: _useSuperellipse,
@@ -242,6 +256,8 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
                   seedIndex: _seedIndex,
                   onStyleChanged: (s) => setState(() => _style = s),
                   onGlassEffectChanged: (g) => setState(() => _glassEffect = g),
+                  onAppBarVariantChanged: (v) =>
+                      setState(() => _appBarVariant = v),
                   onDropletLensChanged: (v) =>
                       setState(() => _enableDropletLens = v),
                   onScrollBehaviorChanged: (b) =>
@@ -347,6 +363,7 @@ class _ControlsTab extends StatelessWidget {
     required this.controller,
     required this.style,
     required this.glassEffect,
+    required this.appBarVariant,
     required this.enableDropletLens,
     required this.scrollBehavior,
     required this.useSuperellipse,
@@ -356,6 +373,7 @@ class _ControlsTab extends StatelessWidget {
     required this.seedIndex,
     required this.onStyleChanged,
     required this.onGlassEffectChanged,
+    required this.onAppBarVariantChanged,
     required this.onDropletLensChanged,
     required this.onScrollBehaviorChanged,
     required this.onSuperellipseChanged,
@@ -368,6 +386,7 @@ class _ControlsTab extends StatelessWidget {
   final ScrollController controller;
   final MorphUiStyle style;
   final MorphGlassEffect glassEffect;
+  final MorphAppBarVariant appBarVariant;
   final bool enableDropletLens;
   final MorphNavScrollBehavior scrollBehavior;
   final bool useSuperellipse;
@@ -377,6 +396,7 @@ class _ControlsTab extends StatelessWidget {
   final int seedIndex;
   final ValueChanged<MorphUiStyle> onStyleChanged;
   final ValueChanged<MorphGlassEffect> onGlassEffectChanged;
+  final ValueChanged<MorphAppBarVariant> onAppBarVariantChanged;
   final ValueChanged<bool> onDropletLensChanged;
   final ValueChanged<MorphNavScrollBehavior> onScrollBehaviorChanged;
   final ValueChanged<bool> onSuperellipseChanged;
@@ -445,6 +465,38 @@ class _ControlsTab extends StatelessWidget {
           ),
           value: enableDropletLens,
           onChanged: onDropletLensChanged,
+        ),
+        const SizedBox(height: 16),
+        Text('App Bar Variant (Cupertino)', style: textTheme.titleMedium),
+        const SizedBox(height: 8),
+        MorphSegmentedControl<MorphAppBarVariant>(
+          options: const <MorphSegmentOption<MorphAppBarVariant>>[
+            MorphSegmentOption<MorphAppBarVariant>(
+              value: MorphAppBarVariant.floating,
+              label: 'Floating Islands',
+            ),
+            MorphSegmentOption<MorphAppBarVariant>(
+              value: MorphAppBarVariant.classic,
+              label: 'Classic Bar',
+            ),
+          ],
+          selectedValue: appBarVariant,
+          onChanged: onAppBarVariantChanged,
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: MorphActionButton(
+            icon: Icons.view_quilt_outlined,
+            label: 'Open Floating AppBar Layouts',
+            prominence: MorphActionButtonProminence.tonal,
+            size: MorphActionButtonSize.small,
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => const _FloatingAppBarDemoPage(),
+              ),
+            ),
+          ),
         ),
         const SizedBox(height: 20),
         Text('Action Island Mode', style: textTheme.titleMedium),
@@ -1336,6 +1388,117 @@ class _PickersInputsShowcaseSectionState
           ],
         ),
       ],
+    );
+  }
+}
+
+class _FloatingAppBarDemoPage extends StatefulWidget {
+  const _FloatingAppBarDemoPage();
+
+  @override
+  State<_FloatingAppBarDemoPage> createState() =>
+      _FloatingAppBarDemoPageState();
+}
+
+class _FloatingAppBarDemoPageState extends State<_FloatingAppBarDemoPage> {
+  int _layout = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final topInset = MediaQuery.paddingOf(context).top + kToolbarHeight;
+
+    final appBar = _layout == 0
+        ? MorphAppBar(
+            variant: MorphAppBarVariant.floating,
+            scrolledUnderResetKey: _layout,
+            leading: MorphAppBarButton.icon(
+              icon: Icons.arrow_back_ios_new_rounded,
+              iconSize: 18,
+              tooltip: 'Back',
+              onPressed: () => Navigator.maybePop(context),
+            ),
+            title: const Text('Projects'),
+            actions: <Widget>[
+              MorphAppBarButton.icon(
+                icon: Icons.add,
+                tooltip: 'New project',
+                onPressed: () => showMorphToast(
+                  context,
+                  message: 'Tapped New project',
+                ),
+              ),
+            ],
+          )
+        : MorphAppBar(
+            variant: MorphAppBarVariant.floating,
+            scrolledUnderResetKey: _layout,
+            leading: MorphAppBarButton.icon(
+              icon: Icons.arrow_back_ios_new_rounded,
+              iconSize: 18,
+              tooltip: 'Back',
+              onPressed: () => Navigator.maybePop(context),
+            ),
+            centerTitle: false,
+            title: MorphAppBarButton.pill(
+              icon: Icons.auto_awesome,
+              label: 'Upgrade',
+              foregroundColor: cs.primary,
+              onPressed: () => showMorphToast(
+                context,
+                message: 'Tapped Upgrade pill',
+              ),
+            ),
+            actions: <Widget>[
+              MorphAppBarButton.icon(
+                icon: Icons.chat_bubble_outline_rounded,
+                tooltip: 'Temporary chat',
+                onPressed: () => showMorphToast(
+                  context,
+                  message: 'Tapped Temporary chat',
+                ),
+              ),
+            ],
+          );
+
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: appBar,
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(16, topInset + 16, 16, 32),
+        children: <Widget>[
+          MorphSegmentedControl<int>(
+            options: const <MorphSegmentOption<int>>[
+              MorphSegmentOption<int>(value: 0, label: 'Projects'),
+              MorphSegmentOption<int>(value: 1, label: 'Chat Pill'),
+            ],
+            selectedValue: _layout,
+            onChanged: (v) => setState(() => _layout = v),
+          ),
+          const SizedBox(height: 16),
+          for (var i = 0; i < 14; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: MorphCard(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'Scrollable Card ${i + 1}',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Scroll upward to inspect the 44dp floating glass islands and top fade scrim.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
