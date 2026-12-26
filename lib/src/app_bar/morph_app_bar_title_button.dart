@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../foundation/morph_glass_surface.dart';
 import '../foundation/morph_pressable_scale.dart';
 import '../foundation/morph_theme.dart';
+import 'morph_app_bar_chrome.dart';
 
 /// Visual layout variant for [MorphAppBarTitleButton].
 enum MorphAppBarTitleButtonVariant {
@@ -20,7 +21,8 @@ enum MorphAppBarTitleButtonVariant {
 /// Supports optional leading icon/widget, subtitle, trailing chevron, tabular
 /// numerals, Cupertino glass capsule mode, RTL mirroring, ellipsis overflow
 /// protection, and clean accessibility semantics.
-class MorphAppBarTitleButton extends StatelessWidget {
+class MorphAppBarTitleButton extends StatelessWidget
+    implements MorphAppBarChromeItem {
   const MorphAppBarTitleButton({
     super.key,
     required this.label,
@@ -31,7 +33,7 @@ class MorphAppBarTitleButton extends StatelessWidget {
     this.showChevron = true,
     this.onTap,
     this.variant = MorphAppBarTitleButtonVariant.capsule,
-    this.useGlass = false,
+    this.useGlass,
     this.tabularFigures = false,
     this.maxWidth,
     this.tooltip,
@@ -68,9 +70,10 @@ class MorphAppBarTitleButton extends StatelessWidget {
   /// Layout variant (`capsule` or `inline`).
   final MorphAppBarTitleButtonVariant variant;
 
-  /// When `true` in Cupertino [MorphAppBarTitleButtonVariant.capsule] mode,
-  /// renders the capsule using [MorphGlassSurface]. Ignored in Material mode.
-  final bool useGlass;
+  /// Whether to render the Cupertino capsule using [MorphGlassSurface].
+  /// Defaults to `true` inside a Cupertino `MorphAppBarVariant.floating` bar
+  /// and `false` elsewhere. Ignored in Material mode.
+  final bool? useGlass;
 
   /// Enables `FontFeature.tabularFigures` for numeric labels/subtitles.
   final bool tabularFigures;
@@ -117,10 +120,13 @@ class MorphAppBarTitleButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final morphTheme = MorphThemeData.of(context);
+    final chromeScope = MorphAppBarChromeScope.maybeOf(context);
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final isCupertino = isMorphCupertino(context, override: style);
+    final inFloatingCupertino = chromeScope?.isFloatingCupertino ?? false;
+    final effectiveUseGlass = useGlass ?? inFloatingCupertino;
     final effectiveSuperellipse =
         useSuperellipse ?? morphTheme.useSuperellipse;
     final hapticsEnabled = enableHaptics ?? morphTheme.enableHaptics;
@@ -237,7 +243,31 @@ class MorphAppBarTitleButton extends StatelessWidget {
             Colors.white.withValues(alpha: isDark ? 0.22 : 0.70);
 
         final Widget capsule;
-        if (useGlass) {
+        if (effectiveUseGlass && inFloatingCupertino && backgroundColor == null) {
+          capsule = ConstrainedBox(
+            constraints: BoxConstraints(minHeight: chromeScope!.islandSize),
+            child: buildMorphAppBarGlassSurface(
+              context: context,
+              isCircle: false,
+              style: MorphUiStyle.cupertino,
+              glassEffect: glassEffect,
+              useSuperellipse: effectiveSuperellipse,
+              child: Material(
+                type: MaterialType.transparency,
+                child: Center(
+                  widthFactor: 1.0,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 13,
+                      vertical: subtitle != null ? 4 : 6,
+                    ),
+                    child: body,
+                  ),
+                ),
+              ),
+            ),
+          );
+        } else if (effectiveUseGlass) {
           capsule = MorphGlassSurface(
             style: MorphUiStyle.cupertino,
             glassEffect: glassEffect,

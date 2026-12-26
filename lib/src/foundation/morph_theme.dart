@@ -28,11 +28,23 @@ enum MorphGlassEffect {
   shader,
 }
 
+/// Visual layout variant for `MorphAppBar` when [MorphUiStyle.cupertino] is
+/// active.
+enum MorphAppBarVariant {
+  /// iOS 26-inspired transparent top bar with 44dp floating liquid-glass
+  /// islands and an optional scroll-driven top fade scrim.
+  floating,
+
+  /// Classic full-width translucent frosted bar with bottom hairline on scroll.
+  classic,
+}
+
 /// Shared library-wide default values for [MorphThemeData] and component-level
 /// theme overrides.
 abstract final class MorphThemeDefaults {
   static const MorphUiStyle style = MorphUiStyle.material;
   static const MorphGlassEffect glassEffect = MorphGlassEffect.blur;
+  static const MorphAppBarVariant appBarVariant = MorphAppBarVariant.floating;
   static const bool useSuperellipse = true;
   static const double blurSigma = 15.0;
   static const double shaderRefraction = 8.5;
@@ -77,6 +89,7 @@ class MorphThemeData extends ThemeExtension<MorphThemeData> {
   const MorphThemeData({
     this.style = MorphThemeDefaults.style,
     this.glassEffect = MorphThemeDefaults.glassEffect,
+    this.appBarVariant = MorphThemeDefaults.appBarVariant,
     this.useSuperellipse = MorphThemeDefaults.useSuperellipse,
     this.blurSigma = MorphThemeDefaults.blurSigma,
     this.shaderRefraction = MorphThemeDefaults.shaderRefraction,
@@ -99,6 +112,10 @@ class MorphThemeData extends ThemeExtension<MorphThemeData> {
 
   /// Glass rendering effect used when [style] is [MorphUiStyle.cupertino].
   final MorphGlassEffect glassEffect;
+
+  /// Default layout variant for `MorphAppBar` when [style] is
+  /// [MorphUiStyle.cupertino].
+  final MorphAppBarVariant appBarVariant;
 
   /// Whether Cupertino pill/rounded surfaces use continuous superellipse
   /// corners ([ClipRSuperellipse] and [RoundedSuperellipseBorder]).
@@ -208,6 +225,7 @@ class MorphThemeData extends ThemeExtension<MorphThemeData> {
   MorphThemeData copyWith({
     MorphUiStyle? style,
     MorphGlassEffect? glassEffect,
+    MorphAppBarVariant? appBarVariant,
     bool? useSuperellipse,
     double? blurSigma,
     double? shaderRefraction,
@@ -227,6 +245,7 @@ class MorphThemeData extends ThemeExtension<MorphThemeData> {
     return MorphThemeData(
       style: style ?? this.style,
       glassEffect: glassEffect ?? this.glassEffect,
+      appBarVariant: appBarVariant ?? this.appBarVariant,
       useSuperellipse: useSuperellipse ?? this.useSuperellipse,
       blurSigma: blurSigma ?? this.blurSigma,
       shaderRefraction: shaderRefraction ?? this.shaderRefraction,
@@ -256,6 +275,7 @@ class MorphThemeData extends ThemeExtension<MorphThemeData> {
     return MorphThemeData(
       style: t < 0.5 ? style : other.style,
       glassEffect: t < 0.5 ? glassEffect : other.glassEffect,
+      appBarVariant: t < 0.5 ? appBarVariant : other.appBarVariant,
       useSuperellipse: t < 0.5 ? useSuperellipse : other.useSuperellipse,
       blurSigma: lerpDouble(blurSigma, other.blurSigma, t) ?? blurSigma,
       shaderRefraction:
@@ -307,6 +327,7 @@ class MorphThemeData extends ThemeExtension<MorphThemeData> {
     return other is MorphThemeData &&
         other.style == style &&
         other.glassEffect == glassEffect &&
+        other.appBarVariant == appBarVariant &&
         other.useSuperellipse == useSuperellipse &&
         other.blurSigma == blurSigma &&
         other.shaderRefraction == shaderRefraction &&
@@ -330,6 +351,7 @@ class MorphThemeData extends ThemeExtension<MorphThemeData> {
   int get hashCode => Object.hashAll(<Object?>[
         style,
         glassEffect,
+        appBarVariant,
         useSuperellipse,
         blurSigma,
         shaderRefraction,
