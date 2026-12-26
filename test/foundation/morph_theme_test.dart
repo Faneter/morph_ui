@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:morph_ui/app_bar.dart' as app_bar;
 import 'package:morph_ui/foundation.dart' as foundation;
 import 'package:morph_ui/morph_ui.dart';
 import 'package:morph_ui/navigation.dart' as navigation;
@@ -27,6 +28,7 @@ void main() {
     const material = MorphThemeData();
     expect(material.style, MorphUiStyle.material);
     expect(material.glassEffect, MorphGlassEffect.blur);
+    expect(material.appBarVariant, MorphAppBarVariant.floating);
     expect(material.useSuperellipse, isTrue);
     expect(material.blurSigma, 15.0);
     expect(material.shaderRefraction, 8.5);
@@ -50,11 +52,13 @@ void main() {
     expect(cupertino.hairlineWidth, 0.5);
 
     final overridden = cupertino.copyWith(
+      appBarVariant: MorphAppBarVariant.classic,
       cardRadius: 18.0,
       sheetRadius: 24.0,
       dialogRadius: 16.0,
       hairlineWidth: 0.75,
     );
+    expect(overridden.appBarVariant, MorphAppBarVariant.classic);
     expect(overridden.cardRadius, 18.0);
     expect(overridden.sheetRadius, 24.0);
     expect(overridden.dialogRadius, 16.0);
@@ -75,6 +79,7 @@ void main() {
     const b = MorphThemeData(
       style: MorphUiStyle.cupertino,
       glassEffect: MorphGlassEffect.shader,
+      appBarVariant: MorphAppBarVariant.classic,
       useSuperellipse: false,
       blurSigma: 22.0,
       shaderRefraction: 10.0,
@@ -87,6 +92,7 @@ void main() {
     final mid = a.lerp(b, 0.25);
     expect(mid.style, MorphUiStyle.material);
     expect(mid.glassEffect, MorphGlassEffect.blur);
+    expect(mid.appBarVariant, MorphAppBarVariant.floating);
     expect(mid.blurSigma, 13.0);
     expect(mid.shaderRefraction, 5.5);
     expect(mid.cardRadius, 15.0);
@@ -97,6 +103,7 @@ void main() {
     final late = a.lerp(b, 0.75);
     expect(late.style, MorphUiStyle.cupertino);
     expect(late.glassEffect, MorphGlassEffect.shader);
+    expect(late.appBarVariant, MorphAppBarVariant.classic);
     expect(late.useSuperellipse, isFalse);
     expect(late.enableHaptics, isTrue);
   });
@@ -251,6 +258,13 @@ void main() {
     );
     expect(
       identical(foundation.isMorphCupertino, navigation.isMorphCupertino),
+      isTrue,
+    );
+    expect(
+      identical(
+        foundation.MorphAppBarVariant.floating,
+        app_bar.MorphAppBarVariant.floating,
+      ),
       isTrue,
     );
   });

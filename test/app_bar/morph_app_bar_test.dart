@@ -5,16 +5,19 @@ import 'package:morph_ui/morph_ui.dart';
 Widget _wrapApp({
   required Widget home,
   required MorphUiStyle style,
+  MorphAppBarVariant appBarVariant = MorphAppBarVariant.floating,
   Brightness brightness = Brightness.light,
   TextDirection textDirection = TextDirection.ltr,
   bool disableAnimations = false,
 }) {
   return MaterialApp(
+    themeAnimationDuration: Duration.zero,
     theme: MorphThemePresets.buildTheme(
       seedColor: const Color(0xFF007AFF),
       brightness: brightness,
       morphTheme: MorphThemeData(
         style: style,
+        appBarVariant: appBarVariant,
         enableHaptics: false,
       ),
     ),
@@ -74,7 +77,7 @@ void main() {
       );
 
       testWidgets(
-        'Cupertino centers title and toggles frosted glass on scroll ($brightness)',
+        'Cupertino classic centers title and toggles frosted glass on scroll ($brightness)',
         (tester) async {
           await tester.pumpWidget(
             _wrapApp(
@@ -82,6 +85,7 @@ void main() {
               brightness: brightness,
               home: Scaffold(
                 appBar: const MorphAppBar(
+                  variant: MorphAppBarVariant.classic,
                   title: Text('Schedule'),
                 ),
                 body: ListView.builder(
@@ -112,13 +116,14 @@ void main() {
     }
 
     testWidgets(
-      'scrolledUnderGlass false keeps zero BackdropFilter in Cupertino',
+      'scrolledUnderGlass false keeps zero BackdropFilter in Cupertino classic',
       (tester) async {
         await tester.pumpWidget(
           _wrapApp(
             style: MorphUiStyle.cupertino,
             home: const Scaffold(
               appBar: MorphAppBar(
+                variant: MorphAppBarVariant.classic,
                 title: Text('Flat'),
                 scrolledUnderGlass: false,
                 forceScrolledUnder: true,
@@ -176,7 +181,7 @@ void main() {
     );
 
     testWidgets(
-      'floatingActions wraps Cupertino actions in MorphGlassSurface and stays tappable',
+      'floatingActions wraps Cupertino classic actions in MorphGlassSurface and stays tappable',
       (tester) async {
         var tapped = 0;
         await tester.pumpWidget(
@@ -184,6 +189,7 @@ void main() {
             style: MorphUiStyle.cupertino,
             home: Scaffold(
               appBar: MorphAppBar(
+                variant: MorphAppBarVariant.classic,
                 title: const Text('Actions'),
                 floatingActions: true,
                 actions: <Widget>[
@@ -206,6 +212,398 @@ void main() {
         await tester.tap(find.byTooltip('Add'));
         await tester.pump();
         expect(tapped, 1);
+      },
+    );
+
+    testWidgets(
+      'theme appBarVariant defaults to floating, respects classic, and allows widget override',
+      (tester) async {
+        // Theme classic -> frosted full-width bar on scroll.
+        await tester.pumpWidget(
+          _wrapApp(
+            style: MorphUiStyle.cupertino,
+            appBarVariant: MorphAppBarVariant.classic,
+            home: const Scaffold(
+              appBar: MorphAppBar(
+                title: Text('Classic Global'),
+                forceScrolledUnder: true,
+              ),
+              body: SizedBox.expand(),
+            ),
+          ),
+        );
+        expect(find.byType(BackdropGroup), findsNothing);
+        expect(find.byType(BackdropFilter), findsOneWidget);
+
+        // Component floating overrides theme classic.
+        await tester.pumpWidget(
+          _wrapApp(
+            style: MorphUiStyle.cupertino,
+            appBarVariant: MorphAppBarVariant.classic,
+            home: const Scaffold(
+              appBar: MorphAppBar(
+                variant: MorphAppBarVariant.floating,
+                title: Text('Floating Override'),
+              ),
+              body: SizedBox.expand(),
+            ),
+          ),
+        );
+        expect(find.byType(BackdropGroup), findsOneWidget);
+        expect(find.byType(BackdropFilter), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'floating actionsGrouping auto merges plain icons, keeps self-surfaced pills unwrapped, supports separate and none',
+      (tester) async {
+        var searchTaps = 0;
+        var moreTaps = 0;
+
+        // 1 plain IconButton -> 1 circular 44x44 orb.
+        await tester.pumpWidget(
+          _wrapApp(
+            style: MorphUiStyle.cupertino,
+            home: Scaffold(
+              appBar: MorphAppBar(
+                title: const Text('Single'),
+                actions: <Widget>[
+                  IconButton(
+                    tooltip: 'Search',
+                    icon: const Icon(Icons.search),
+                    onPressed: () => searchTaps += 1,
+                  ),
+                ],
+              ),
+              body: const SizedBox.expand(),
+            ),
+          ),
+        );
+        final singleGlass =
+            tester.widget<MorphGlassSurface>(find.byType(MorphGlassSurface));
+        expect(singleGlass.isCircle, isTrue);
+        expect(
+          tester.getSize(find.byType(MorphGlassSurface)),
+          const Size(44, 44),
+        );
+
+        // 2 plain IconButtons -> 1 merged capsule, both tappable.
+        await tester.pumpWidget(
+          _wrapApp(
+            style: MorphUiStyle.cupertino,
+            home: Scaffold(
+              appBar: MorphAppBar(
+                title: const Text('Merged'),
+                actions: <Widget>[
+                  IconButton(
+                    tooltip: 'Search',
+                    icon: const Icon(Icons.search),
+                    onPressed: () => searchTaps += 1,
+                  ),
+                  IconButton(
+                    tooltip: 'More',
+                    icon: const Icon(Icons.more_horiz),
+                    onPressed: () => moreTaps += 1,
+                  ),
+                ],
+              ),
+              body: const SizedBox.expand(),
+            ),
+          ),
+        );
+        expect(find.byType(MorphGlassSurface), findsOneWidget);
+        final mergedGlass =
+            tester.widget<MorphGlassSurface>(find.byType(MorphGlassSurface));
+        expect(mergedGlass.isCircle, isFalse);
+        expect(find.byType(MorphAppBarGroup), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Search'));
+        await tester.tap(find.byTooltip('More'));
+        await tester.pump();
+        expect(searchTaps, 1);
+        expect(moreTaps, 1);
+
+        // Mixed [MorphPill, IconButton] -> zero double-glass wrapping.
+        await tester.pumpWidget(
+          _wrapApp(
+            style: MorphUiStyle.cupertino,
+            home: Scaffold(
+              appBar: MorphAppBar(
+                title: const Text('Mixed'),
+                actions: <Widget>[
+                  const MorphPill(label: 'Synced'),
+                  IconButton(
+                    tooltip: 'Settings',
+                    icon: const Icon(Icons.settings_outlined),
+                    onPressed: () {},
+                  ),
+                ],
+              ),
+              body: const SizedBox.expand(),
+            ),
+          ),
+        );
+        expect(find.byType(MorphGlassSurface), findsOneWidget);
+        expect(find.byType(MorphAppBarGroup), findsNothing);
+
+        // separate -> 2 circular islands.
+        await tester.pumpWidget(
+          _wrapApp(
+            style: MorphUiStyle.cupertino,
+            home: Scaffold(
+              appBar: MorphAppBar(
+                title: const Text('Separate'),
+                actionsGrouping: MorphAppBarActionsGrouping.separate,
+                actions: <Widget>[
+                  IconButton(
+                    tooltip: 'Search',
+                    icon: const Icon(Icons.search),
+                    onPressed: () {},
+                  ),
+                  IconButton(
+                    tooltip: 'More',
+                    icon: const Icon(Icons.more_horiz),
+                    onPressed: () {},
+                  ),
+                ],
+              ),
+              body: const SizedBox.expand(),
+            ),
+          ),
+        );
+        final separateSurfaces = tester
+            .widgetList<MorphGlassSurface>(find.byType(MorphGlassSurface))
+            .toList();
+        expect(separateSurfaces, hasLength(2));
+        expect(separateSurfaces.every((s) => s.isCircle), isTrue);
+
+        // none -> zero auto-wrapping.
+        await tester.pumpWidget(
+          _wrapApp(
+            style: MorphUiStyle.cupertino,
+            home: Scaffold(
+              appBar: MorphAppBar(
+                title: const Text('None'),
+                actionsGrouping: MorphAppBarActionsGrouping.none,
+                actions: <Widget>[
+                  IconButton(
+                    tooltip: 'Search',
+                    icon: const Icon(Icons.search),
+                    onPressed: () {},
+                  ),
+                  IconButton(
+                    tooltip: 'More',
+                    icon: const Icon(Icons.more_horiz),
+                    onPressed: () {},
+                  ),
+                ],
+              ),
+              body: const SizedBox.expand(),
+            ),
+          ),
+        );
+        expect(find.byType(MorphGlassSurface), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'MorphAppBarButton, MorphAppBarGroup, and MorphAppBarIsland render glass in Cupertino and zero blur in Material',
+      (tester) async {
+        var upgradeTaps = 0;
+
+        // Cupertino chat layout (orb + pill with centerTitle: false + orb).
+        await tester.pumpWidget(
+          _wrapApp(
+            style: MorphUiStyle.cupertino,
+            home: Scaffold(
+              appBar: MorphAppBar(
+                leading: MorphAppBarButton.icon(
+                  icon: Icons.menu_rounded,
+                  tooltip: 'Menu',
+                  onPressed: () {},
+                ),
+                centerTitle: false,
+                title: MorphAppBarButton.pill(
+                  icon: Icons.auto_awesome,
+                  label: 'Upgrade',
+                  onPressed: () => upgradeTaps += 1,
+                ),
+                actions: <Widget>[
+                  MorphAppBarGroup(
+                    children: <Widget>[
+                      MorphAppBarButton.icon(
+                        icon: Icons.search,
+                        tooltip: 'Search',
+                        onPressed: () {},
+                      ),
+                      MorphAppBarButton.icon(
+                        icon: Icons.more_horiz,
+                        tooltip: 'More',
+                        onPressed: () {},
+                      ),
+                    ],
+                  ),
+                  const MorphAppBarIsland(
+                    child: Text('Beta'),
+                  ),
+                ],
+              ),
+              body: const SizedBox.expand(),
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        // 1 leading orb + 1 title pill + 1 shared group + 1 island = 4 surfaces (no double-glass).
+        expect(find.byType(MorphGlassSurface), findsNWidgets(4));
+        expect(find.byType(BackdropGroup), findsOneWidget);
+
+        await tester.tap(find.text('Upgrade'));
+        await tester.pump();
+        expect(upgradeTaps, 1);
+
+        // Material 3: zero BackdropFilter and zero MorphGlassSurface.
+        await tester.pumpWidget(
+          _wrapApp(
+            style: MorphUiStyle.material,
+            home: Scaffold(
+              appBar: MorphAppBar(
+                leading: MorphAppBarButton.icon(
+                  icon: Icons.menu_rounded,
+                  tooltip: 'Menu',
+                  onPressed: () {},
+                ),
+                title: MorphAppBarButton.pill(
+                  icon: Icons.auto_awesome,
+                  label: 'Upgrade',
+                  onPressed: () {},
+                ),
+                actions: <Widget>[
+                  MorphAppBarGroup(
+                    children: <Widget>[
+                      MorphAppBarButton.icon(
+                        icon: Icons.search,
+                        tooltip: 'Search',
+                        onPressed: () {},
+                      ),
+                      MorphAppBarButton.icon(
+                        icon: Icons.more_horiz,
+                        tooltip: 'More',
+                        onPressed: () {},
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              body: const SizedBox.expand(),
+            ),
+          ),
+        );
+        expect(find.byType(BackdropFilter), findsNothing);
+        expect(find.byType(MorphGlassSurface), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'floating top scrim fades in on scroll, resets with key, respects disableAnimations, and can be disabled',
+      (tester) async {
+        Widget buildBar({
+          required int tab,
+          bool? showTopScrim,
+          bool disableAnimations = false,
+        }) {
+          return _wrapApp(
+            style: MorphUiStyle.cupertino,
+            disableAnimations: disableAnimations,
+            home: Scaffold(
+              appBar: MorphAppBar(
+                title: const Text('Projects'),
+                scrolledUnderResetKey: tab,
+                showTopScrim: showTopScrim,
+              ),
+              body: ListView.builder(
+                itemCount: 40,
+                itemBuilder: (_, i) => ListTile(title: Text('Row $i')),
+              ),
+            ),
+          );
+        }
+
+        await tester.pumpWidget(buildBar(tab: 0));
+        expect(find.byType(AnimatedOpacity), findsOneWidget);
+        expect(
+          tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
+          0.0,
+        );
+
+        await tester.drag(find.byType(ListView), const Offset(0, -240));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
+          1.0,
+        );
+
+        // Reset key clears scrim opacity back to 0.
+        await tester.pumpWidget(buildBar(tab: 1, disableAnimations: true));
+        final resetOpacity =
+            tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity));
+        expect(resetOpacity.opacity, 0.0);
+        expect(resetOpacity.duration, Duration.zero);
+
+        // showTopScrim: false omits AnimatedOpacity completely.
+        await tester.pumpWidget(buildBar(tab: 2, showTopScrim: false));
+        expect(find.byType(AnimatedOpacity), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'floating implied drawer, close, and back buttons render as circular glass orbs',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: MorphThemePresets.buildTheme(
+              seedColor: const Color(0xFF007AFF),
+              brightness: Brightness.light,
+              morphTheme: const MorphThemeData(
+                style: MorphUiStyle.cupertino,
+                enableHaptics: false,
+              ),
+            ),
+            home: Builder(
+              builder: (context) => Scaffold(
+                drawer: const Drawer(child: Text('Drawer Menu')),
+                appBar: const MorphAppBar(title: Text('Home')),
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        fullscreenDialog: true,
+                        builder: (_) => const Scaffold(
+                          appBar: MorphAppBar(title: Text('Modal')),
+                          body: SizedBox.expand(),
+                        ),
+                      ),
+                    ),
+                    child: const Text('Modal'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(find.byIcon(Icons.menu_rounded), findsOneWidget);
+        expect(
+          tester.widget<MorphGlassSurface>(find.byType(MorphGlassSurface)).isCircle,
+          isTrue,
+        );
+
+        await tester.tap(find.text('Modal'));
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+        await tester.tap(find.byIcon(Icons.close_rounded));
+        await tester.pumpAndSettle();
+        expect(find.text('Home'), findsOneWidget);
       },
     );
 
@@ -387,13 +785,52 @@ void main() {
     );
 
     testWidgets(
-      'non-glass Cupertino capsule uses ClipRSuperellipse and handles ellipsis overflow',
+      'MorphAppBarTitleButton defaults to glass in floating bar and non-glass in classic bar or explicit false',
       (tester) async {
         await tester.pumpWidget(
           _wrapApp(
             style: MorphUiStyle.cupertino,
             home: const Scaffold(
               appBar: MorphAppBar(
+                title: MorphAppBarTitleButton(
+                  icon: Icons.folder_outlined,
+                  label: 'Floating Glass',
+                ),
+              ),
+              body: SizedBox.expand(),
+            ),
+          ),
+        );
+        expect(find.byType(MorphGlassSurface), findsOneWidget);
+
+        await tester.pumpWidget(
+          _wrapApp(
+            style: MorphUiStyle.cupertino,
+            home: const Scaffold(
+              appBar: MorphAppBar(
+                title: MorphAppBarTitleButton(
+                  icon: Icons.folder_outlined,
+                  label: 'Explicit Off',
+                  useGlass: false,
+                ),
+              ),
+              body: SizedBox.expand(),
+            ),
+          ),
+        );
+        expect(find.byType(MorphGlassSurface), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'non-glass Cupertino classic capsule uses ClipRSuperellipse and handles ellipsis overflow',
+      (tester) async {
+        await tester.pumpWidget(
+          _wrapApp(
+            style: MorphUiStyle.cupertino,
+            home: const Scaffold(
+              appBar: MorphAppBar(
+                variant: MorphAppBarVariant.classic,
                 title: MorphAppBarTitleButton(
                   icon: Icons.folder_outlined,
                   label: 'Extremely Long Semester Title That Must Truncate Cleanly',
@@ -454,6 +891,7 @@ void main() {
             style: MorphUiStyle.cupertino,
             home: Scaffold(
               appBar: MorphAppBar(
+                variant: MorphAppBarVariant.classic,
                 title: const Text('Tabs'),
                 scrolledUnderResetKey: tab,
                 forceScrolledUnder: forceScrolledUnder,
