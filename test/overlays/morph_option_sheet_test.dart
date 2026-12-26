@@ -196,4 +196,56 @@ void main() {
     expect(find.text('Option 34'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('showHeaderWhenEmpty preserves or hides header when options are empty',
+      (tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        style: MorphUiStyle.cupertino,
+        child: Builder(
+          builder: (context) => Column(
+            children: <Widget>[
+              ElevatedButton(
+                onPressed: () {
+                  showMorphOptionSheet<String>(
+                    context: context,
+                    title: 'Empty With Header',
+                    header: const Text('Week 1 Info'),
+                    options: const <MorphOptionItem<String>>[],
+                    emptyState: const Text('No terms yet'),
+                  );
+                },
+                child: const Text('Keep Header'),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  showMorphOptionSheet<String>(
+                    context: context,
+                    title: 'Empty Without Header',
+                    header: const Text('Hidden Header'),
+                    showHeaderWhenEmpty: false,
+                    options: const <MorphOptionItem<String>>[],
+                    emptyState: const Text('No terms here'),
+                  );
+                },
+                child: const Text('Hide Header'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Keep Header'));
+    await tester.pumpAndSettle();
+    expect(find.text('Week 1 Info'), findsOneWidget);
+    expect(find.text('No terms yet'), findsOneWidget);
+    Navigator.of(tester.element(find.text('No terms yet'))).pop();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Hide Header'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hidden Header'), findsNothing);
+    expect(find.text('No terms here'), findsOneWidget);
+  });
 }

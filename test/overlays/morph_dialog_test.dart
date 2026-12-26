@@ -299,4 +299,85 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
+
+  testWidgets(
+      'Cupertino showMorphDialog lifts above soft keyboard viewInsets and clears child insets',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.viewInsets = FakeViewPadding.zero;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.view.resetViewInsets();
+    });
+
+    for (final disableAnimations in <bool>[false, true]) {
+      EdgeInsets? innerInsets;
+      await tester.pumpWidget(
+        MaterialApp(
+          themeAnimationDuration: Duration.zero,
+          theme: MorphThemePresets.buildTheme(
+            seedColor: const Color(0xFF007AFF),
+            brightness: Brightness.light,
+            morphTheme: const MorphThemeData(
+              style: MorphUiStyle.cupertino,
+              enableHaptics: false,
+            ),
+          ),
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: const Size(390, 800),
+              disableAnimations: disableAnimations,
+              viewInsets: const EdgeInsets.only(bottom: 300),
+            ),
+            child: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () {
+                    showMorphDialog<void>(
+                      context: context,
+                      builder: (ctx) {
+                        innerInsets = MediaQuery.viewInsetsOf(ctx);
+                        return MorphAlertDialog(
+                          title: 'Keyboard Dialog',
+                          content: const SizedBox(
+                            height: 120,
+                            child: TextField(
+                              decoration: InputDecoration(labelText: 'Name'),
+                            ),
+                          ),
+                          actions: <MorphDialogAction>[
+                            MorphDialogAction(
+                              label: 'Close',
+                              onPressed: () => Navigator.of(ctx).pop(),
+                            ),
+                          ],
+                        );
+                      },
+                    );
+                  },
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // Pump real viewInsets matching MediaQuery when using showGeneralDialog.
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      final dialogRect = tester.getRect(find.byType(MorphAlertDialog));
+      expect(dialogRect.bottom, lessThanOrEqualTo(500.0));
+      expect(innerInsets, EdgeInsets.zero);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = FakeViewPadding.zero;
+    }
+  });
 }

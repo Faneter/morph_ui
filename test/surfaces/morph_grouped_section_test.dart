@@ -139,4 +139,56 @@ void main() {
     expect(enabled, isTrue);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('dividerIndentPreset supports leadingIcon, none, and explicit override',
+      (tester) async {
+    // Cupertino leadingIcon -> 50.0
+    await tester.pumpWidget(
+      _wrap(
+        style: MorphUiStyle.cupertino,
+        child: const MorphGroupedSection(
+          dividerIndentPreset: MorphGroupedDividerIndent.leadingIcon,
+          children: <Widget>[Text('A'), Text('B')],
+        ),
+      ),
+    );
+    expect(tester.widget<Divider>(find.byType(Divider)).indent, 50.0);
+
+    // Material leadingIcon -> 0.0
+    await tester.pumpWidget(
+      _wrap(
+        style: MorphUiStyle.material,
+        child: const MorphGroupedSection(
+          dividerIndentPreset: MorphGroupedDividerIndent.leadingIcon,
+          children: <Widget>[Text('A'), Text('B')],
+        ),
+      ),
+    );
+    expect(tester.widget<Divider>(find.byType(Divider)).indent, 0.0);
+
+    // Cupertino none -> 0.0
+    await tester.pumpWidget(
+      _wrap(
+        style: MorphUiStyle.cupertino,
+        child: const MorphGroupedSection(
+          dividerIndentPreset: MorphGroupedDividerIndent.none,
+          children: <Widget>[Text('A'), Text('B')],
+        ),
+      ),
+    );
+    expect(tester.widget<Divider>(find.byType(Divider)).indent, 0.0);
+
+    // Explicit dividerIndent overrides preset
+    await tester.pumpWidget(
+      _wrap(
+        style: MorphUiStyle.cupertino,
+        child: const MorphGroupedSection(
+          dividerIndentPreset: MorphGroupedDividerIndent.leadingIcon,
+          dividerIndent: 28.0,
+          children: <Widget>[Text('A'), Text('B')],
+        ),
+      ),
+    );
+    expect(tester.widget<Divider>(find.byType(Divider)).indent, 28.0);
+  });
 }

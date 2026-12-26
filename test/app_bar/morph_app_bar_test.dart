@@ -445,5 +445,44 @@ void main() {
         expect(iconRect.center.dx, greaterThan(chevronRect.center.dx));
       },
     );
+
+    testWidgets(
+      'scrolledUnderResetKey clears scrolled-under state unless forceScrolledUnder is set',
+      (tester) async {
+        Widget buildBar({required int tab, bool? forceScrolledUnder}) {
+          return _wrapApp(
+            style: MorphUiStyle.cupertino,
+            home: Scaffold(
+              appBar: MorphAppBar(
+                title: const Text('Tabs'),
+                scrolledUnderResetKey: tab,
+                forceScrolledUnder: forceScrolledUnder,
+              ),
+              body: ListView.builder(
+                itemCount: 40,
+                itemBuilder: (_, i) => ListTile(title: Text('Row $i')),
+              ),
+            ),
+          );
+        }
+
+        await tester.pumpWidget(buildBar(tab: 0));
+        expect(find.byType(BackdropFilter), findsNothing);
+
+        await tester.drag(find.byType(ListView), const Offset(0, -240));
+        await tester.pumpAndSettle();
+        expect(find.byType(BackdropFilter), findsOneWidget);
+
+        // Changing scrolledUnderResetKey clears scrolled glass.
+        await tester.pumpWidget(buildBar(tab: 1));
+        await tester.pumpAndSettle();
+        expect(find.byType(BackdropFilter), findsNothing);
+
+        // forceScrolledUnder takes precedence over reset key.
+        await tester.pumpWidget(buildBar(tab: 2, forceScrolledUnder: true));
+        await tester.pumpAndSettle();
+        expect(find.byType(BackdropFilter), findsOneWidget);
+      },
+    );
   });
 }

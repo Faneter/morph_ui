@@ -180,4 +180,38 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+      'MorphListTile.switchTile supports titleWidget and subtitleWidget with toggled semantics',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    var value = false;
+    await tester.pumpWidget(
+      _wrap(
+        style: MorphUiStyle.cupertino,
+        child: StatefulBuilder(
+          builder: (context, setState) => MorphListTile.switchTile(
+            titleWidget: const Text('Dynamic Color'),
+            subtitleWidget: const Text('Derived from wallpaper'),
+            value: value,
+            onChanged: (v) => setState(() => value = v),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dynamic Color'), findsOneWidget);
+    expect(find.text('Derived from wallpaper'), findsOneWidget);
+
+    await tester.tap(find.text('Dynamic Color'));
+    await tester.pumpAndSettle();
+    expect(value, isTrue);
+
+    expect(
+      tester.getSemantics(find.byType(MorphListTile)).flagsCollection.isToggled,
+      isNotNull,
+    );
+    handle.dispose();
+  });
 }

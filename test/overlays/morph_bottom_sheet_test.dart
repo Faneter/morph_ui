@@ -565,6 +565,109 @@ void main() {
       await tester.pumpAndSettle();
     }
   });
+
+  testWidgets(
+      'showMorphBottomSheet caps width at 560 on wide viewports unless overridden',
+      (tester) async {
+    tester.view.physicalSize = const Size(900, 700);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      _wrap(
+        style: MorphUiStyle.cupertino,
+        child: Builder(
+          builder: (context) => Column(
+            children: <Widget>[
+              ElevatedButton(
+                onPressed: () {
+                  showMorphBottomSheet<void>(
+                    context: context,
+                    builder: (_) => const SizedBox(
+                      key: ValueKey<String>('default_wide_sheet'),
+                      width: double.infinity,
+                      height: 120,
+                    ),
+                  );
+                },
+                child: const Text('Default Wide'),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  showMorphBottomSheet<void>(
+                    context: context,
+                    maxWidth: double.infinity,
+                    builder: (_) => const SizedBox(
+                      key: ValueKey<String>('full_wide_sheet'),
+                      width: double.infinity,
+                      height: 120,
+                    ),
+                  );
+                },
+                child: const Text('Full Wide'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Default Wide'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .getSize(find.byKey(const ValueKey<String>('default_wide_sheet')))
+          .width,
+      560.0,
+    );
+    Navigator.of(
+      tester.element(find.byKey(const ValueKey<String>('default_wide_sheet'))),
+    ).pop();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Full Wide'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .getSize(find.byKey(const ValueKey<String>('full_wide_sheet')))
+          .width,
+      900.0,
+    );
+  });
+
+  testWidgets(
+      'MorphSheetActionBar secondaryDestructive applies error styling in both styles',
+      (tester) async {
+    for (final style in MorphUiStyle.values) {
+      await tester.pumpWidget(
+        _wrap(
+          style: style,
+          child: MorphSheetActionBar(
+            secondaryLabel: 'Delete',
+            secondaryDestructive: true,
+            onSecondary: () {},
+            primaryLabel: 'Edit',
+            onPrimary: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final theme = Theme.of(tester.element(find.byType(MorphSheetActionBar)));
+      final errorColor = theme.colorScheme.error;
+      if (style == MorphUiStyle.material) {
+        final btn = tester.widget<OutlinedButton>(find.byType(OutlinedButton));
+        expect(btn.style?.foregroundColor?.resolve(<WidgetState>{}), errorColor);
+      } else {
+        final text = tester.widget<Text>(find.text('Delete'));
+        expect(text.style?.color, errorColor);
+      }
+      expect(tester.takeException(), isNull);
+    }
+  });
 }
 
 class _StatefulModeProbe extends StatefulWidget {

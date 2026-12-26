@@ -496,4 +496,67 @@ void main() {
     );
     expect(railCenter.dx, greaterThan(bodyCenter.dx));
   });
+
+  testWidgets(
+      'extendBodyBehindAppBar forwards top inset in narrow and wide rail modes',
+      (tester) async {
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    double? chromeTop;
+    double? scopeTop;
+    EdgeInsets? chromePad;
+
+    Future<void> pumpAt(Size size) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(
+            useMaterial3: true,
+            extensions: const <ThemeExtension<dynamic>>[
+              MorphThemeData(style: MorphUiStyle.cupertino, enableHaptics: false),
+            ],
+          ),
+          home: AdaptiveMorphNavScaffold(
+            destinations: _destinations,
+            selectedIndex: 0,
+            onDestinationSelected: (_) {},
+            extendBodyBehindAppBar: true,
+            appBar: const MorphAppBar(title: Text('Glass Top')),
+            body: Builder(
+              builder: (context) {
+                chromeTop = MorphChromeInsetsScope.topPaddingOf(context);
+                scopeTop = MorphNavScope.topPaddingOf(context);
+                chromePad = MorphNavScope.chromePaddingOf(
+                  context,
+                  base: const EdgeInsets.symmetric(horizontal: 16),
+                );
+                return const SizedBox.expand();
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await pumpAt(const Size(390, 800));
+    expect(tester.widget<Scaffold>(find.byType(Scaffold)).extendBodyBehindAppBar,
+        isTrue);
+    expect(chromeTop, greaterThanOrEqualTo(kToolbarHeight));
+    expect(scopeTop, greaterThanOrEqualTo(kToolbarHeight));
+    expect(chromePad?.top, greaterThanOrEqualTo(kToolbarHeight));
+    expect(chromePad?.left, 16.0);
+
+    await pumpAt(const Size(840, 800));
+    expect(tester.widget<Scaffold>(find.byType(Scaffold)).extendBodyBehindAppBar,
+        isTrue);
+    expect(chromeTop, greaterThanOrEqualTo(kToolbarHeight));
+    expect(scopeTop, greaterThanOrEqualTo(kToolbarHeight));
+    expect(tester.getTopLeft(find.byType(NavigationRail)).dy,
+        greaterThanOrEqualTo(kToolbarHeight));
+  });
 }
