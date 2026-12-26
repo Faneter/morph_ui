@@ -1,0 +1,1527 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>morph_ui · Floating AppBar Liquid Glass Lab (v0.8.0)</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #171b24;
+      --panel-alt: #10141d;
+      --border: #2a3140;
+      --text: #eef1f7;
+      --muted: #94a0b8;
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", "Microsoft YaHei", sans-serif;
+      display: flex;
+      gap: 24px;
+      padding: 18px 20px;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    .stage-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .phone-frame {
+      position: relative;
+      width: 390px;
+      height: 844px;
+      border-radius: 44px;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.55), 0 0 0 7px #232834, 0 0 0 8px #394155;
+      background: #000;
+    }
+    #glCanvas {
+      width: 390px;
+      height: 844px;
+      display: block;
+    }
+    .stage-caption {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .right-col {
+      width: 790px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .sub {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    #statusTag {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #bfdbfe;
+      background: var(--accent-soft);
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      border-radius: 999px;
+      padding: 3px 10px;
+      white-space: nowrap;
+    }
+    .zoom-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .zoom-head strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+    #zoomCanvas {
+      width: 756px;
+      height: 152px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #000;
+      display: block;
+    }
+    .seg-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .seg-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .seg-label {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    .seg {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      background: #0d1016;
+      padding: 3px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      gap: 3px;
+    }
+    .seg button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 6px;
+      border-radius: 7px;
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .seg button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+    .presets-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .presets button {
+      border: 1px solid var(--border);
+      background: #10141c;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .presets button:hover,
+    .presets button.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: #dbeafe;
+    }
+    .toggle-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #cbd5e1;
+      cursor: pointer;
+      user-select: none;
+    }
+    .sliders-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 18px;
+    }
+    .row {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .row.dimmed {
+      opacity: 0.36;
+    }
+    .row-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+    }
+    .row-head code {
+      color: #93c5fd;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    input[type="range"] {
+      width: 100%;
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .note {
+      font-size: 11.5px;
+      line-height: 1.48;
+      color: #cbd5e1;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 11px;
+    }
+    .note code {
+      color: #93c5fd;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .metrics-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: #cbd5e1;
+    }
+    .metric-chip {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 9px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    pre {
+      margin: 0;
+      padding: 10px 12px;
+      background: #0c0f15;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: #d1e3ff;
+      font: 11px/1.44 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      overflow-x: auto;
+      user-select: all;
+    }
+    .err {
+      color: #fca5a5;
+      background: rgba(220,38,38,0.16);
+      border: 1px solid rgba(220,38,38,0.4);
+      padding: 10px;
+      border-radius: 8px;
+      display: none;
+      width: 390px;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage-col">
+    <div class="phone-frame">
+      <canvas id="glCanvas" width="780" height="1688"></canvas>
+    </div>
+    <div class="stage-caption" id="backendInfo">Initializing WebGL2...</div>
+    <div class="err" id="errBox"></div>
+  </div>
+
+  <div class="right-col">
+    <div class="card">
+      <div class="header-row">
+        <div>
+          <h1>morph_ui · Floating AppBar 液态玻璃标定室 (44dp)</h1>
+          <p class="sub">1:1 移植生产 <code>lib/shaders/liquid_glass.frag</code>（Snell 折射 + 17-tap 磨砂 + Schlick Fresnel）与 <code>MorphGlassSurface</code></p>
+        </div>
+        <span id="statusTag">Dark · projects · shader</span>
+      </div>
+      <div class="zoom-head">
+        <span><strong>2× AppBar 局部放大</strong>（y = 44..122 dp · 等比无拉伸 · 检查 44dp 圆球倒角与 Scrim 对比度）</span>
+        <span id="bevelRatio">bevel / radius = 9.0 / 22.0 = 40.9%</span>
+      </div>
+      <canvas id="zoomCanvas" width="780" height="156"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="seg-grid">
+        <div class="seg-group">
+          <span class="seg-label">布局形态 (Layout)</span>
+          <div class="seg">
+            <button id="btnLayoutProjects" type="button">Projects</button>
+            <button id="btnLayoutChat" type="button">Chat</button>
+            <button id="btnLayoutMulti" type="button">Multi</button>
+          </div>
+        </div>
+        <div class="seg-group">
+          <span class="seg-label">渲染后端 (Backend)</span>
+          <div class="seg">
+            <button id="btnShader" type="button">Shader</button>
+            <button id="btnBlur" type="button">Blur</button>
+          </div>
+        </div>
+        <div class="seg-group">
+          <span class="seg-label">背景 / 明暗 (Scene)</span>
+          <div class="seg">
+            <button id="btnClean" type="button">Clean</button>
+            <button id="btnScrolled" type="button">Scrolled</button>
+            <button id="btnLight" type="button">Light</button>
+            <button id="btnDark" type="button">Dark</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="presets-row">
+        <div class="presets">
+          <button type="button" data-preset="globalDefault">Global Default (14 / 8.5)</button>
+          <button type="button" data-preset="calibrated44">Calibrated 44dp (9 / 5.5)</button>
+          <button type="button" data-preset="blurRecommended">Blur Recommended (σ=15)</button>
+        </div>
+        <label class="toggle-inline">
+          <input id="chkScrim" type="checkbox" checked />
+          <span>Scroll Top Scrim（滚入顶栏时渐入）</span>
+        </label>
+        <label class="toggle-inline">
+          <input id="chkForceScrim" type="checkbox" />
+          <span>Force Scrim</span>
+        </label>
+      </div>
+
+      <div class="sliders-grid">
+        <div class="row">
+          <div class="row-head"><span>Scroll Y (Scrolled 场景)</span><code id="valScroll">120 px</code></div>
+          <input id="slScroll" type="range" min="0" max="420" step="1" value="120" />
+        </div>
+        <div class="row">
+          <div class="row-head"><span>Top Scrim Alpha (y = 0 → 126dp)</span><code id="valScrim">0.72</code></div>
+          <input id="slScrim" type="range" min="0" max="1" step="0.02" value="0.72" />
+        </div>
+
+        <div class="row shader-only">
+          <div class="row-head"><span>shaderBevelWidth (44dp 半径=22dp)</span><code id="valBevel">9.0 dp</code></div>
+          <input id="slBevel" type="range" min="3" max="18" step="0.5" value="9.0" />
+        </div>
+        <div class="row shader-only">
+          <div class="row-head"><span>shaderRefraction</span><code id="valRefraction">5.5 dp</code></div>
+          <input id="slRefraction" type="range" min="0" max="14" step="0.5" value="5.5" />
+        </div>
+
+        <div class="row shader-only">
+          <div class="row-head"><span>shaderBlurRadius (17-tap frost)</span><code id="valBlurRadius">2.5 dp</code></div>
+          <input id="slBlurRadius" type="range" min="0" max="8" step="0.5" value="2.5" />
+        </div>
+        <div class="row shader-only">
+          <div class="row-head"><span>shaderDispersion (RGB IOR)</span><code id="valDispersion">0.50 dp</code></div>
+          <input id="slDispersion" type="range" min="0" max="1.6" step="0.05" value="0.50" />
+        </div>
+
+        <div class="row shader-only">
+          <div class="row-head"><span>shaderRimIntensity (Fresnel)</span><code id="valRim">0.40</code></div>
+          <input id="slRim" type="range" min="0" max="1" step="0.02" value="0.40" />
+        </div>
+        <div class="row shader-only">
+          <div class="row-head"><span>shaderSaturation</span><code id="valSat">1.20</code></div>
+          <input id="slSat" type="range" min="0.8" max="1.6" step="0.02" value="1.20" />
+        </div>
+
+        <div class="row blur-only">
+          <div class="row-head"><span>blurSigma (BackdropGroup)</span><code id="valSigma">15.0 dp</code></div>
+          <input id="slSigma" type="range" min="4" max="28" step="0.5" value="15.0" />
+        </div>
+        <div class="row">
+          <div class="row-head"><span>Neutral Glass Tint Alpha (Top)</span><code id="valTint">0.38</code></div>
+          <input id="slTint" type="range" min="0.08" max="0.80" step="0.02" value="0.38" />
+        </div>
+      </div>
+
+      <div class="metrics-row">
+        <span class="metric-chip" id="chipGeometry">bar=56dp · island=44dp · edge=16dp · gap=8dp</span>
+        <span class="metric-chip" id="chipRim">rim=white(0.22 dark / 0.78 light) · 0.85dp</span>
+        <span class="metric-chip" id="chipShadow">hollow shadow: even-odd cutout</span>
+      </div>
+
+      <div class="note" id="modeNote"></div>
+      <pre id="dartOut"></pre>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  const LOGICAL_W = 390;
+  const LOGICAL_H = 844;
+  const DPR = 2;
+  const W = LOGICAL_W * DPR; // 780
+  const H = LOGICAL_H * DPR; // 1688
+
+  const STATUS_H = 54;
+  const TOOLBAR_H = 56;
+  const ISLAND_H = 44;
+  const ISLAND_Y = STATUS_H + (TOOLBAR_H - ISLAND_H) / 2; // 60
+  const EDGE_PAD = 16;
+  const ISLAND_GAP = 8;
+  const SCRIM_END_Y = STATUS_H + TOOLBAR_H + 16; // 126
+
+  const glCanvas = document.getElementById('glCanvas');
+  const zoomCanvas = document.getElementById('zoomCanvas');
+  const zoomCtx = zoomCanvas.getContext('2d');
+  const errBox = document.getElementById('errBox');
+  const backendInfo = document.getElementById('backendInfo');
+  const statusTag = document.getElementById('statusTag');
+  const bevelRatioEl = document.getElementById('bevelRatio');
+  const modeNote = document.getElementById('modeNote');
+  const dartOut = document.getElementById('dartOut');
+
+  const gl = glCanvas.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+  if (!gl) {
+    errBox.style.display = 'block';
+    errBox.textContent = 'WebGL2 is unavailable in this browser context.';
+    backendInfo.textContent = 'WebGL2 unavailable';
+    return;
+  }
+
+  const PRESETS = {
+    globalDefault: {
+      backend: 'shader',
+      shaderBevelWidth: 14.0,
+      shaderRefraction: 8.5,
+      shaderBlurRadius: 3.0,
+      shaderDispersion: 0.70,
+      shaderRimIntensity: 0.42,
+      shaderSaturation: 1.24,
+      blurSigma: 15.0,
+      tintAlphaDark: 0.38,
+      tintAlphaLight: 0.28,
+    },
+    calibrated44: {
+      backend: 'shader',
+      shaderBevelWidth: 9.0,
+      shaderRefraction: 5.5,
+      shaderBlurRadius: 2.5,
+      shaderDispersion: 0.50,
+      shaderRimIntensity: 0.40,
+      shaderSaturation: 1.20,
+      blurSigma: 15.0,
+      tintAlphaDark: 0.38,
+      tintAlphaLight: 0.28,
+    },
+    blurRecommended: {
+      backend: 'blur',
+      blurSigma: 15.0,
+      tintAlphaDark: 0.50,
+      tintAlphaLight: 0.45,
+    },
+  };
+
+  const state = {
+    layout: 'projects', // 'projects' | 'chat' | 'multi'
+    scene: 'clean',     // 'clean' | 'scrolled'
+    theme: 'dark',      // 'dark' | 'light'
+    backend: 'shader',  // 'shader' | 'blur'
+    activePreset: 'calibrated44',
+    scrollY: 120,
+    scrimEnabled: true,
+    forceScrim: false,
+    scrimAlphaDark: 0.72,
+    scrimAlphaLight: 0.78,
+    shaderBevelWidth: 9.0,
+    shaderRefraction: 5.5,
+    shaderBlurRadius: 2.5,
+    shaderDispersion: 0.50,
+    shaderRimIntensity: 0.40,
+    shaderSaturation: 1.20,
+    blurSigma: 15.0,
+    tintAlphaDark: 0.38,
+    tintAlphaLight: 0.28,
+  };
+
+  function currentTintAlpha() {
+    return state.theme === 'dark' ? state.tintAlphaDark : state.tintAlphaLight;
+  }
+
+  function currentScrimAlpha() {
+    return state.theme === 'dark' ? state.scrimAlphaDark : state.scrimAlphaLight;
+  }
+
+  function getIslands() {
+    if (state.layout === 'projects') {
+      return [
+        { kind: 'orb', x: EDGE_PAD, y: ISLAND_Y, w: ISLAND_H, h: ISLAND_H, icon: 'menu' },
+        { kind: 'orb', x: LOGICAL_W - EDGE_PAD - ISLAND_H, y: ISLAND_Y, w: ISLAND_H, h: ISLAND_H, icon: 'plus' },
+      ];
+    }
+    if (state.layout === 'chat') {
+      return [
+        { kind: 'orb', x: EDGE_PAD, y: ISLAND_Y, w: ISLAND_H, h: ISLAND_H, icon: 'menu' },
+        { kind: 'pill', x: EDGE_PAD + ISLAND_H + ISLAND_GAP, y: ISLAND_Y, w: 92, h: ISLAND_H, icon: 'upgrade' },
+        { kind: 'orb', x: LOGICAL_W - EDGE_PAD - ISLAND_H, y: ISLAND_Y, w: ISLAND_H, h: ISLAND_H, icon: 'tempChat' },
+      ];
+    }
+    // multi: back orb + merged 2-icon right capsule
+    return [
+      { kind: 'orb', x: EDGE_PAD, y: ISLAND_Y, w: ISLAND_H, h: ISLAND_H, icon: 'back' },
+      { kind: 'capsule', x: LOGICAL_W - EDGE_PAD - 86, y: ISLAND_Y, w: 86, h: ISLAND_H, icon: 'searchMore' },
+    ];
+  }
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  const bgCanvas = document.createElement('canvas');
+  bgCanvas.width = W;
+  bgCanvas.height = H;
+  const bgCtx = bgCanvas.getContext('2d');
+
+  const blurBgCanvas = document.createElement('canvas');
+  blurBgCanvas.width = W;
+  blurBgCanvas.height = H;
+  const blurBgCtx = blurBgCanvas.getContext('2d');
+
+  const fgCanvas = document.createElement('canvas');
+  fgCanvas.width = W;
+  fgCanvas.height = H;
+  const fgCtx = fgCanvas.getContext('2d');
+
+  function drawCleanScene(ctx, isDark) {
+    if (state.layout === 'projects') {
+      // Matches Screenshot 1 empty projects state
+      const cx = LOGICAL_W / 2;
+      const cy = 412;
+      ctx.fillStyle = isDark ? '#242426' : '#E5E5EA';
+      roundRectPath(ctx, cx - 22, cy - 40, 44, 44, 12);
+      ctx.fill();
+
+      // Folder glyph
+      ctx.strokeStyle = isDark ? '#E5E5EA' : '#1C1C1E';
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - 10, cy - 23);
+      ctx.lineTo(cx - 3, cy - 23);
+      ctx.lineTo(cx, cy - 19);
+      ctx.lineTo(cx + 10, cy - 19);
+      ctx.lineTo(cx + 10, cy - 9);
+      ctx.lineTo(cx - 10, cy - 9);
+      ctx.closePath();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isDark ? '#FFFFFF' : '#111827';
+      ctx.font = '600 21px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+      ctx.fillText('开始你的第一个项目', cx, cy + 32);
+
+      ctx.fillStyle = isDark ? '#8E8E93' : '#636366';
+      ctx.font = '400 14px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+      ctx.fillText('项目可帮助你一站式整理聊天、文件和工具', cx, cy + 60);
+
+      // Primary pill button
+      ctx.fillStyle = isDark ? '#FFFFFF' : '#111827';
+      roundRectPath(ctx, cx - 56, cy + 84, 112, 42, 21);
+      ctx.fill();
+      ctx.fillStyle = isDark ? '#000000' : '#FFFFFF';
+      ctx.font = '600 15px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+      ctx.fillText('新建项目', cx, cy + 110);
+
+      // Bottom search field
+      ctx.fillStyle = isDark ? '#1C1C1E' : '#FFFFFF';
+      roundRectPath(ctx, 36, 766, LOGICAL_W - 72, 46, 23);
+      ctx.fill();
+      ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.strokeStyle = isDark ? '#8E8E93' : '#636366';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(60, 788, 6.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(64.8, 793);
+      ctx.lineTo(69.5, 797.5);
+      ctx.stroke();
+      ctx.textAlign = 'left';
+      ctx.fillStyle = isDark ? '#8E8E93' : '#636366';
+      ctx.font = '400 16px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+      ctx.fillText('搜索项目', 80, 794);
+    } else if (state.layout === 'chat') {
+      // Matches Screenshot 2 prompt composer suggestions
+      const items = [
+        { y: 316, label: '创建图像或贴纸' },
+        { y: 368, label: '撰写或编辑' },
+        { y: 420, label: '搜索网页' },
+      ];
+      items.forEach((it, idx) => {
+        ctx.strokeStyle = isDark ? '#E5E5EA' : '#1C1C1E';
+        ctx.lineWidth = 1.6;
+        if (idx === 0) {
+          roundRectPath(ctx, 26, it.y - 12, 16, 16, 3);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(28, it.y);
+          ctx.lineTo(33, it.y - 5);
+          ctx.lineTo(39, it.y + 1);
+          ctx.stroke();
+        } else if (idx === 1) {
+          ctx.beginPath();
+          ctx.moveTo(27, it.y + 2);
+          ctx.lineTo(39, it.y - 10);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(34, it.y - 4, 7.5, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(26.5, it.y - 4);
+          ctx.lineTo(41.5, it.y - 4);
+          ctx.stroke();
+        }
+        ctx.textAlign = 'left';
+        ctx.fillStyle = isDark ? '#F2F2F7' : '#111827';
+        ctx.font = '500 16px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+        ctx.fillText(it.label, 58, it.y);
+      });
+
+      // Composer pill bar above mock keyboard
+      const py = 456;
+      ctx.fillStyle = isDark ? '#1C1C1E' : '#FFFFFF';
+      roundRectPath(ctx, 16, py, LOGICAL_W - 32, 46, 23);
+      ctx.fill();
+      ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.08)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = isDark ? '#F2F2F7' : '#111827';
+      ctx.font = '400 22px -apple-system, sans-serif';
+      ctx.fillText('+', 30, py + 30);
+      ctx.fillStyle = '#3B82F6';
+      ctx.fillRect(59, py + 13, 1.8, 20);
+      ctx.fillStyle = isDark ? '#8E8E93' : '#636366';
+      ctx.font = '400 15.5px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+      ctx.fillText('询问 ChatGPT', 66, py + 28);
+      ctx.fillStyle = '#2563EB';
+      ctx.beginPath();
+      ctx.arc(LOGICAL_W - 39, py + 23, 15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle keyboard backdrop placeholder
+      ctx.fillStyle = isDark ? '#141416' : '#D1D5DB';
+      ctx.fillRect(0, 520, LOGICAL_W, LOGICAL_H - 520);
+      ctx.fillStyle = isDark ? '#262629' : '#FFFFFF';
+      for (let row = 0; row < 3; row++) {
+        const count = row === 2 ? 7 : 10 - row;
+        const startX = row === 0 ? 6 : (row === 1 ? 24 : 58);
+        const keyW = 32;
+        const gap = 6;
+        for (let k = 0; k < count; k++) {
+          roundRectPath(ctx, startX + k * (keyW + gap), 572 + row * 56, keyW, 44, 6);
+          ctx.fill();
+        }
+      }
+    } else {
+      // Multi clean summary view
+      drawLedgerSummary(ctx, isDark, 126);
+    }
+  }
+
+  function drawLedgerSummary(ctx, isDark, startY) {
+    const cards = [
+      { title: '本月结余', value: '¥12,840.50', tag: '收入 +¥18,600', a: '#2563EB', b: '#7C3AED', h: 120 },
+      { title: '餐饮美食', value: '-¥1,248.00', tag: '18 笔 · 较上月 -6%', a: '#EA580C', b: '#F59E0B', h: 92 },
+      { title: '交通出行', value: '-¥624.80', tag: '地铁 / 打车 / 高铁', a: '#059669', b: '#10B981', h: 92 },
+      { title: '数码订阅', value: '-¥386.00', tag: 'iCloud · 音乐 · AI', a: '#DB2777', b: '#EC4899', h: 92 },
+      { title: '房租水电', value: '-¥3,200.00', tag: '每月 5 日自动扣款', a: '#0284C7', b: '#38BDF8', h: 92 },
+      { title: '储蓄计划', value: '¥4,500.00', tag: '年度目标完成 68%', a: '#4F46E5', b: '#818CF8', h: 112 },
+    ];
+    let y = startY;
+    cards.forEach((c) => {
+      if (y + c.h > -40 && y < LOGICAL_H + 40) {
+        const g = ctx.createLinearGradient(16, y, LOGICAL_W - 16, y + c.h);
+        g.addColorStop(0, c.a);
+        g.addColorStop(1, c.b);
+        ctx.fillStyle = g;
+        roundRectPath(ctx, 16, y, LOGICAL_W - 32, c.h, 22);
+        ctx.fill();
+
+        // Crisp high-contrast inner badge + stripe pattern to make Snell refraction unmistakable
+        ctx.fillStyle = 'rgba(255,255,255,0.20)';
+        roundRectPath(ctx, 28, y + 16, 40, 40, 12);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(LOGICAL_W - 52, y + c.h * 0.52, 34, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.fill();
+
+        // Subtle high-frequency edge bars for clear refraction test
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.fillRect(16, y + c.h - 24, LOGICAL_W - 32, 2);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = 'rgba(255,255,255,0.90)';
+        ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+        ctx.fillText(c.title, 80, y + 32);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '700 22px -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif';
+        ctx.fillText(c.value, 80, y + 60);
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.font = '500 12px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+        ctx.fillText(c.tag, 28, y + c.h - 10);
+      }
+      y += c.h + 14;
+    });
+
+    // Crisp list rows below colorful cards
+    const rows = [
+      ['瑞幸咖啡', '餐饮 · 14:22', '-¥19.00', '#F97316'],
+      ['滴滴快车', '出行 · 09:08', '-¥32.50', '#10B981'],
+      ['Apple One', '订阅 · 昨天', '-¥128.00', '#3B82F6'],
+      ['盒马鲜生', '超市 · 昨天', '-¥156.80', '#06B6D4'],
+      ['顺丰速运', '生活 · 周四', '-¥23.00', '#6366F1'],
+      ['山姆会员店', '采购 · 周三', '-¥412.60', '#EC4899'],
+    ];
+    rows.forEach(([title, sub, amount, dot]) => {
+      if (y + 62 > -20 && y < LOGICAL_H + 20) {
+        ctx.fillStyle = isDark ? '#1C1C1E' : '#FFFFFF';
+        roundRectPath(ctx, 16, y, LOGICAL_W - 32, 58, 16);
+        ctx.fill();
+        ctx.fillStyle = dot;
+        ctx.beginPath();
+        ctx.arc(42, y + 29, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.textAlign = 'left';
+        ctx.fillStyle = isDark ? '#F2F2F7' : '#111827';
+        ctx.font = '600 14.5px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+        ctx.fillText(title, 66, y + 26);
+        ctx.fillStyle = isDark ? '#8E8E93' : '#6B7280';
+        ctx.font = '400 12px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+        ctx.fillText(sub, 66, y + 44);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = isDark ? '#FFFFFF' : '#111827';
+        ctx.font = '600 14.5px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif';
+        ctx.fillText(amount, LOGICAL_W - 32, y + 34);
+      }
+      y += 68;
+    });
+  }
+
+  function renderBackdrop() {
+    const isDark = state.theme === 'dark';
+    const bgHex = isDark ? '#000000' : '#F2F2F7';
+
+    bgCtx.save();
+    bgCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    bgCtx.fillStyle = bgHex;
+    bgCtx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+    if (state.scene === 'clean') {
+      drawCleanScene(bgCtx, isDark);
+    } else {
+      // Scrolled colorful cards pass DIRECTLY behind the 44dp islands & bare title
+      drawLedgerSummary(bgCtx, isDark, 150 - state.scrollY);
+      // Secondary band at top for scrollY=0 testing
+      if (state.scrollY < 40) {
+        const g = bgCtx.createLinearGradient(0, 0, LOGICAL_W, 130);
+        g.addColorStop(0, isDark ? '#1E3A8A' : '#93C5FD');
+        g.addColorStop(0.5, isDark ? '#6D28D9' : '#C4B5FD');
+        g.addColorStop(1, isDark ? '#0F766E' : '#99F6E4');
+        bgCtx.fillStyle = g;
+        bgCtx.fillRect(0, 0, LOGICAL_W, 136 - state.scrollY);
+      }
+    }
+
+    // Apply scroll-driven top fade scrim *behind* the floating glass islands & bare title
+    const showScrim = state.scrimEnabled && (state.forceScrim || (state.scene === 'scrolled' && state.scrollY > 0));
+    if (showScrim) {
+      const a = currentScrimAlpha();
+      const rgb = isDark ? '0,0,0' : '242,242,247';
+      const sg = bgCtx.createLinearGradient(0, 0, 0, SCRIM_END_Y);
+      sg.addColorStop(0.0, `rgba(${rgb}, ${a.toFixed(3)})`);
+      sg.addColorStop(0.58, `rgba(${rgb}, ${(a * 0.62).toFixed(3)})`);
+      sg.addColorStop(1.0, `rgba(${rgb}, 0.0)`);
+      bgCtx.fillStyle = sg;
+      bgCtx.fillRect(0, 0, LOGICAL_W, SCRIM_END_Y);
+    }
+    bgCtx.restore();
+
+    // Real Gaussian blur pre-pass (simulating BackdropGroup shared blur)
+    blurBgCtx.save();
+    blurBgCtx.setTransform(1, 0, 0, 1, 0, 0);
+    blurBgCtx.clearRect(0, 0, W, H);
+    blurBgCtx.filter = `blur(${(state.blurSigma * DPR).toFixed(2)}px)`;
+    blurBgCtx.drawImage(bgCanvas, 0, 0);
+    blurBgCtx.filter = 'none';
+    blurBgCtx.restore();
+  }
+
+  function drawMenuIcon(ctx, cx, cy, color) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.0;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - 8.5, cy - 3.6);
+    ctx.lineTo(cx + 8.5, cy - 3.6);
+    ctx.moveTo(cx - 8.5, cy + 3.6);
+    ctx.lineTo(cx + 2.5, cy + 3.6);
+    ctx.stroke();
+  }
+
+  function drawPlusIcon(ctx, cx, cy, color) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.9;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - 8.5, cy);
+    ctx.lineTo(cx + 8.5, cy);
+    ctx.moveTo(cx, cy - 8.5);
+    ctx.lineTo(cx, cy + 8.5);
+    ctx.stroke();
+  }
+
+  function drawBackIcon(ctx, cx, cy, color) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.1;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx + 3.5, cy - 7.5);
+    ctx.lineTo(cx - 4.0, cy);
+    ctx.lineTo(cx + 3.5, cy + 7.5);
+    ctx.stroke();
+  }
+
+  function drawTempChatIcon(ctx, cx, cy, color) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.65;
+    ctx.lineCap = 'round';
+    ctx.setLineDash([4.2, 3.0]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 8.8, -0.1, Math.PI * 1.48);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(cx - 8.2, cy + 5.2);
+    ctx.lineTo(cx - 8.8, cy + 9.2);
+    ctx.lineTo(cx - 4.6, cy + 8.2);
+    ctx.stroke();
+  }
+
+  function drawSparkle(ctx, cx, cy, r, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r);
+    ctx.quadraticCurveTo(cx + r * 0.16, cy - r * 0.16, cx + r, cy);
+    ctx.quadraticCurveTo(cx + r * 0.16, cy + r * 0.16, cx, cy + r);
+    ctx.quadraticCurveTo(cx - r * 0.16, cy + r * 0.16, cx - r, cy);
+    ctx.quadraticCurveTo(cx - r * 0.16, cy - r * 0.16, cx, cy - r);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawSearchIcon(ctx, cx, cy, color) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx - 1.5, cy - 1.5, 6.2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx + 3.0, cy + 3.0);
+    ctx.lineTo(cx + 7.2, cy + 7.2);
+    ctx.stroke();
+  }
+
+  function drawMoreIcon(ctx, cx, cy, color) {
+    ctx.fillStyle = color;
+    [-5.5, 0, 5.5].forEach((dx) => {
+      ctx.beginPath();
+      ctx.arc(cx + dx, cy, 1.7, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function renderForeground() {
+    const isDark = state.theme === 'dark';
+    const fg = isDark ? '#FFFFFF' : '#111827';
+
+    fgCtx.save();
+    fgCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    fgCtx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+    // Status bar
+    fgCtx.fillStyle = fg;
+    fgCtx.textAlign = 'left';
+    fgCtx.font = '600 15.5px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif';
+    fgCtx.fillText('17:51', 36, 33);
+
+    // Signal bars
+    for (let i = 0; i < 4; i++) {
+      const h = 4.5 + i * 2.3;
+      roundRectPath(fgCtx, 294 + i * 4.8, 33 - h, 3.0, h, 1);
+      fgCtx.fill();
+    }
+    // WiFi arcs
+    fgCtx.strokeStyle = fg;
+    fgCtx.lineWidth = 1.6;
+    fgCtx.lineCap = 'round';
+    for (let r of [3.5, 6.5, 9.5]) {
+      fgCtx.beginPath();
+      fgCtx.arc(322, 32, r, Math.PI * 1.24, Math.PI * 1.76);
+      fgCtx.stroke();
+    }
+    // Battery pill
+    fgCtx.strokeStyle = isDark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.4)';
+    fgCtx.lineWidth = 1.2;
+    roundRectPath(fgCtx, 338, 22, 24, 12.5, 3.5);
+    fgCtx.stroke();
+    fgCtx.fillStyle = '#FACC15';
+    roundRectPath(fgCtx, 340, 24, 14, 8.5, 2);
+    fgCtx.fill();
+    fgCtx.fillStyle = '#111827';
+    fgCtx.textAlign = 'center';
+    fgCtx.font = '700 8px -apple-system, sans-serif';
+    fgCtx.fillText('29', 350, 31);
+
+    // Bare centered title (no backing pill)
+    if (state.layout === 'projects' || state.layout === 'multi') {
+      const titleText = state.layout === 'projects' ? '项目' : '账本';
+      fgCtx.fillStyle = fg;
+      fgCtx.textAlign = 'center';
+      fgCtx.font = '600 17px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+      fgCtx.fillText(titleText, LOGICAL_W / 2, ISLAND_Y + ISLAND_H / 2 + 6);
+    }
+
+    // Island foreground icons/text
+    const islands = getIslands();
+    islands.forEach((isl) => {
+      const cx = isl.x + isl.w / 2;
+      const cy = isl.y + isl.h / 2;
+      if (isl.icon === 'menu') {
+        drawMenuIcon(fgCtx, cx, cy, fg);
+      } else if (isl.icon === 'plus') {
+        drawPlusIcon(fgCtx, cx, cy, fg);
+      } else if (isl.icon === 'back') {
+        drawBackIcon(fgCtx, cx, cy, fg);
+      } else if (isl.icon === 'tempChat') {
+        drawTempChatIcon(fgCtx, cx, cy, fg);
+      } else if (isl.icon === 'upgrade') {
+        const accent = isDark ? '#60A5FA' : '#2563EB';
+        drawSparkle(fgCtx, isl.x + 25, cy, 8.5, accent);
+        fgCtx.fillStyle = accent;
+        fgCtx.textAlign = 'left';
+        fgCtx.font = '600 15.5px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+        fgCtx.fillText('升级', isl.x + 39, cy + 5.5);
+      } else if (isl.icon === 'searchMore') {
+        drawSearchIcon(fgCtx, isl.x + 23, cy, fg);
+        drawMoreIcon(fgCtx, isl.x + 63, cy, fg);
+      }
+    });
+
+    fgCtx.restore();
+  }
+
+  const VS = `#version 300 es
+    in vec2 a_pos;
+    out vec2 v_uv;
+    void main() {
+      v_uv = a_pos * 0.5 + 0.5;
+      gl_Position = vec4(a_pos, 0.0, 1.0);
+    }
+  `;
+
+  // Exact production port of lib/shaders/liquid_glass.frag + MorphGlassSurface tint,
+  // MorphGlassRimPainter post-fill directional rim, and MorphHollowShadowPainter.
+  const FS = `#version 300 es
+    precision highp float;
+
+    in vec2 v_uv;
+    out vec4 frag_color;
+
+    uniform sampler2D u_bg;
+    uniform sampler2D u_blur_bg;
+    uniform sampler2D u_fg;
+
+    uniform vec2 u_size;
+    uniform int u_island_count;
+    uniform vec4 u_rects[4];
+    uniform float u_corner_ratios[4];
+
+    uniform int u_backend; // 0 = shader (production liquid_glass.frag), 1 = blur
+    uniform float u_is_dark;
+    uniform float u_refraction_px;
+    uniform float u_bevel_px;
+    uniform float u_blur_px;
+    uniform float u_dispersion_px;
+    uniform float u_rim_intensity;
+    uniform float u_saturation;
+    uniform float u_tint_alpha;
+    uniform float u_dpr;
+
+    vec3 boostSaturation(vec3 col, float sat) {
+      float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      return clamp(mix(vec3(luma), col, sat), 0.0, 1.0);
+    }
+
+    float superSdfPx(vec2 p, vec2 halfSize, float r, float n) {
+      vec2 q = abs(p) - (halfSize - vec2(r));
+      vec2 m = max(q, vec2(0.0));
+      float cornerDist = pow(pow(m.x, n) + pow(m.y, n) + 1e-6, 1.0 / n);
+      return cornerDist + min(max(q.x, q.y), 0.0) - r;
+    }
+
+    vec2 toTexUv(vec2 topDownPx, vec2 safeSize) {
+      return clamp(topDownPx / safeSize, vec2(0.001), vec2(0.999));
+    }
+
+    // Exact 2-ring 17-tap Gaussian-weighted disc frost from lib/shaders/liquid_glass.frag
+    vec4 sampleSmooth17(vec2 px, float radiusPx, vec2 safeSize) {
+      if (radiusPx <= 0.05) {
+        return texture(u_bg, toTexUv(px, safeSize));
+      }
+      vec4 acc = texture(u_bg, toTexUv(px, safeSize)) * 0.16;
+      float r1 = radiusPx * 0.50;
+      float r2 = radiusPx;
+
+      acc += texture(u_bg, toTexUv(px + vec2(r1, 0.0), safeSize)) * 0.055;
+      acc += texture(u_bg, toTexUv(px + vec2(-r1, 0.0), safeSize)) * 0.055;
+      acc += texture(u_bg, toTexUv(px + vec2(0.0, r1), safeSize)) * 0.055;
+      acc += texture(u_bg, toTexUv(px + vec2(0.0, -r1), safeSize)) * 0.055;
+      float d1 = r1 * 0.70710678;
+      acc += texture(u_bg, toTexUv(px + vec2(d1, d1), safeSize)) * 0.055;
+      acc += texture(u_bg, toTexUv(px + vec2(-d1, d1), safeSize)) * 0.055;
+      acc += texture(u_bg, toTexUv(px + vec2(d1, -d1), safeSize)) * 0.055;
+      acc += texture(u_bg, toTexUv(px + vec2(-d1, -d1), safeSize)) * 0.055;
+
+      float cA = r2 * 0.92387953;
+      float sA = r2 * 0.38268343;
+      acc += texture(u_bg, toTexUv(px + vec2(cA, sA), safeSize)) * 0.05;
+      acc += texture(u_bg, toTexUv(px + vec2(-cA, sA), safeSize)) * 0.05;
+      acc += texture(u_bg, toTexUv(px + vec2(cA, -sA), safeSize)) * 0.05;
+      acc += texture(u_bg, toTexUv(px + vec2(-cA, -sA), safeSize)) * 0.05;
+      acc += texture(u_bg, toTexUv(px + vec2(sA, cA), safeSize)) * 0.05;
+      acc += texture(u_bg, toTexUv(px + vec2(-sA, cA), safeSize)) * 0.05;
+      acc += texture(u_bg, toTexUv(px + vec2(sA, -cA), safeSize)) * 0.05;
+      acc += texture(u_bg, toTexUv(px + vec2(-sA, -cA), safeSize)) * 0.05;
+      return acc;
+    }
+
+    vec3 shadeIsland(vec2 topDownCoord, vec4 rect, float cornerRatio) {
+      vec2 safeSize = max(u_size, vec2(1.0));
+      vec2 widgetOrigin = rect.xy;
+      vec2 widgetSize = max(rect.zw, vec2(1.0));
+      vec2 halfSize = widgetSize * 0.5;
+      vec2 localPx = topDownCoord - widgetOrigin;
+      vec2 p = localPx - halfSize;
+
+      float minSide = max(min(widgetSize.x, widgetSize.y), 1.0);
+      float rRatio = clamp(cornerRatio, 0.0, 0.5);
+      float rPx = rRatio * minSide;
+      float n = 2.0; // full circles & capsules use n = 2.0 matching liquid_glass.frag
+      float sd = superSdfPx(p, halfSize, rPx, n);
+
+      vec3 color;
+      if (u_backend == 0) {
+        // --- EXACT production lib/shaders/liquid_glass.frag ---
+        const float eps = 1.0;
+        float gx = superSdfPx(p + vec2(eps, 0.0), halfSize, rPx, n) -
+                   superSdfPx(p - vec2(eps, 0.0), halfSize, rPx, n);
+        float gy = superSdfPx(p + vec2(0.0, eps), halfSize, rPx, n) -
+                   superSdfPx(p - vec2(0.0, eps), halfSize, rPx, n);
+        vec2 grad = vec2(gx, gy);
+        vec2 normal = grad / max(length(grad), 1e-5);
+
+        float distFromEdge = max(-sd, 0.0);
+        float bevelPx = max(u_bevel_px, 1.0);
+        float u = clamp(distFromEdge / bevelPx, 0.0, 1.0);
+        float inv = 1.0 - u;
+
+        float height = sqrt(max(1.0 - inv * inv, 0.0));
+        float slope = clamp(inv / max(height, 0.24), 0.0, 2.2) * smoothstep(1.0, 0.0, u);
+        vec3 N = normalize(vec3(normal * slope * 0.72, 1.0));
+        vec3 I = vec3(0.0, 0.0, -1.0);
+
+        float dispNorm = clamp(u_dispersion_px / (0.7 * u_dpr), 0.0, 2.5);
+        float etaG = 1.0 / 1.46;
+        float etaR = 1.0 / max(1.46 - 0.05 * dispNorm, 1.05);
+        float etaB = 1.0 / (1.46 + 0.06 * dispNorm);
+        float gain = u_refraction_px * 2.15;
+
+        vec2 offG = refract(I, N, etaG).xy * gain;
+        vec2 offR = refract(I, N, etaR).xy * gain;
+        vec2 offB = refract(I, N, etaB).xy * gain;
+        vec2 sampleBase = topDownCoord;
+
+        float effectiveBlur = u_blur_px * mix(1.0, 0.38, pow(inv, 1.4));
+        vec4 frosted = sampleSmooth17(sampleBase + offG, effectiveBlur, safeSize);
+        vec3 rawCenter = frosted.rgb;
+        color = rawCenter;
+
+        float dispWeight = smoothstep(0.06, 0.90, inv);
+        if (u_dispersion_px > 0.01 && dispWeight > 0.01) {
+          float dispBlur = effectiveBlur * 0.55;
+          float rCh = sampleSmooth17(sampleBase + offR, dispBlur, safeSize).r;
+          float bCh = sampleSmooth17(sampleBase + offB, dispBlur, safeSize).b;
+          color = mix(rawCenter, vec3(rCh, rawCenter.g, bCh), dispWeight * 0.92);
+        }
+
+        float chroma = max(max(color.r, color.g), color.b) - min(min(color.r, color.g), color.b);
+        color = boostSaturation(color, max(u_saturation, 0.0));
+
+        if (u_rim_intensity > 0.001) {
+          vec2 lightDir2 = normalize(vec2(-0.68, -0.78));
+          vec3 light3 = normalize(vec3(-0.70, -0.78, 0.62));
+          vec3 view3 = vec3(0.0, 0.0, 1.0);
+          vec3 H = normalize(light3 + view3);
+          vec3 oppH = normalize(vec3(-light3.x, -light3.y, 0.55) + view3);
+          float specKey = pow(max(dot(N, H), 0.0), 18.0);
+          float specBounce = pow(max(dot(N, oppH), 0.0), 14.0) * 0.58;
+          float fresnel = pow(1.0 - max(N.z, 0.0), 2.3);
+          float causticBand = smoothstep(0.30, 0.88, inv) * (1.0 - smoothstep(0.88, 1.0, inv));
+          float keyAlign = 0.32 + 0.68 * max(dot(normal, lightDir2), 0.0);
+          float bounceAlign = 0.34 * max(dot(normal, -lightDir2), 0.0);
+
+          float rimScale = clamp(u_rim_intensity / 0.42, 0.0, 2.0);
+          float cBoost = mix(0.0, 0.28, smoothstep(0.03, 0.28, chroma)) * rimScale;
+          vec3 causticCol = mix(vec3(1.0), boostSaturation(rawCenter, 1.45), 0.42);
+          vec3 causticAdd = clamp(causticCol * causticBand * (keyAlign + bounceAlign) * cBoost, 0.0, 0.45);
+          color = 1.0 - (1.0 - color) * (1.0 - causticAdd);
+
+          float sheenFalloff = pow(inv, 1.55);
+          float sheenAmt = ((specKey * 0.78 + specBounce * 0.56) * sheenFalloff +
+              fresnel * sheenFalloff * mix(0.24, 0.44, u_is_dark)) *
+              mix(0.62, 0.78, u_is_dark) * rimScale;
+          vec3 specCol = clamp(vec3(sheenAmt), 0.0, mix(0.56, 0.74, u_is_dark));
+          color = 1.0 - (1.0 - color) * (1.0 - specCol);
+        }
+      } else {
+        // --- Gaussian Blur mode (BackdropGroup shared blur) ---
+        color = texture(u_blur_bg, toTexUv(topDownCoord, safeSize)).rgb;
+      }
+
+      // --- MorphGlassSurface neutral chrome tint gradient ---
+      vec2 uvLocal = clamp(localPx / widgetSize, 0.0, 1.0);
+      float diagT = clamp((uvLocal.x + uvLocal.y) * 0.5, 0.0, 1.0);
+      float aTop = u_tint_alpha;
+      float aBot = u_tint_alpha * (u_is_dark > 0.5 ? 0.68 : 0.58);
+      float tintA = mix(aTop, aBot, diagT);
+      vec3 tintCol = u_is_dark > 0.5
+        ? mix(vec3(0.173, 0.173, 0.180), vec3(0.110, 0.110, 0.118), diagT) // #2C2C2E -> #1C1C1E
+        : vec3(1.0);
+      color = mix(color, tintCol, clamp(tintA, 0.0, 0.90));
+
+      // --- MorphGlassRimPainter (directional hairline specular rim, painted AFTER fill) ---
+      float rimWidth = 0.85 * u_dpr;
+      float rimCenter = -(rimWidth * 0.5 + 0.35 * u_dpr);
+      float rimMask = 1.0 - smoothstep(0.0, rimWidth * 0.85, abs(sd - rimCenter));
+      float baseRimA = u_is_dark > 0.5 ? 0.22 : 0.78;
+      // Stops [0.0, 0.50, 1.0] -> [1.05, 0.36, 0.72]
+      float rimGrad;
+      if (diagT < 0.5) {
+        rimGrad = mix(1.05, 0.36, diagT * 2.0);
+      } else {
+        rimGrad = mix(0.36, 0.72, (diagT - 0.5) * 2.0);
+      }
+      float rimA = clamp(baseRimA * rimGrad, 0.0, 1.0);
+      color = mix(color, vec3(1.0), rimMask * rimA);
+
+      // Light-mode subtle outer contour (#1E2942 @ 0.075, width 0.75dp)
+      if (u_is_dark < 0.5) {
+        float contourMask = 1.0 - smoothstep(0.0, 0.75 * u_dpr, abs(sd + 0.35 * u_dpr));
+        color = mix(color, vec3(0.118, 0.161, 0.259), contourMask * 0.075);
+      }
+
+      return clamp(color, 0.0, 1.0);
+    }
+
+    float hollowShadowAlpha(vec2 topDownCoord, vec4 rect, float cornerRatio) {
+      vec2 halfSize = rect.zw * 0.5;
+      float rPx = cornerRatio * min(rect.z, rect.w);
+      bool isCircle = cornerRatio >= 0.49 && abs(rect.z - rect.w) < 2.0;
+      float offsetY = (isCircle ? 5.0 : 6.0) * u_dpr;
+      float blur = (isCircle ? 16.0 : 18.0) * u_dpr;
+      float maxA = u_is_dark > 0.5 ? 0.42 : 0.10;
+
+      float sdShape = superSdfPx(topDownCoord - (rect.xy + halfSize), halfSize, rPx, 2.0);
+      if (sdShape <= -0.25) return 0.0; // even-odd cutout excludes glass interior
+      float sdShadow = superSdfPx(topDownCoord - (rect.xy + vec2(0.0, offsetY) + halfSize), halfSize, rPx, 2.0);
+      return (1.0 - smoothstep(-blur * 0.35, blur * 0.65, sdShadow)) * maxA;
+    }
+
+    void main() {
+      vec2 topDownCoord = vec2(v_uv.x * u_size.x, (1.0 - v_uv.y) * u_size.y);
+      vec3 col = texture(u_bg, toTexUv(topDownCoord, u_size)).rgb;
+
+      // Pass 1: hollow outer drop shadows (strictly outside islands)
+      float sh = 0.0;
+      for (int i = 0; i < 4; i++) {
+        if (i >= u_island_count) break;
+        sh = max(sh, hollowShadowAlpha(topDownCoord, u_rects[i], u_corner_ratios[i]));
+      }
+      col *= (1.0 - sh * 0.85);
+
+      // Pass 2: floating glass islands
+      for (int i = 0; i < 4; i++) {
+        if (i >= u_island_count) break;
+        vec4 r = u_rects[i];
+        float cr = u_corner_ratios[i];
+        vec2 halfSize = r.zw * 0.5;
+        float rPx = cr * min(r.z, r.w);
+        float sd = superSdfPx(topDownCoord - (r.xy + halfSize), halfSize, rPx, 2.0);
+        if (sd < 1.2) {
+          float cov = 1.0 - smoothstep(-0.7, 0.7, sd);
+          vec3 glassCol = shadeIsland(topDownCoord, r, cr);
+          col = mix(col, glassCol, cov);
+        }
+      }
+
+      // Pass 3: crisp foreground icons, title & status bar
+      vec4 fg = texture(u_fg, toTexUv(topDownCoord, u_size));
+      col = mix(col, fg.rgb, fg.a);
+
+      frag_color = vec4(col, 1.0);
+    }
+  `;
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      throw new Error(gl.getShaderInfoLog(sh) || 'Shader compile error');
+    }
+    return sh;
+  }
+
+  let prog;
+  try {
+    prog = gl.createProgram();
+    gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, VS));
+    gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(prog) || 'Program link error');
+    }
+    backendInfo.textContent = `WebGL2 ready · ${LOGICAL_W}×${LOGICAL_H} @ ${DPR}× DPR · production liquid_glass.frag`;
+  } catch (err) {
+    errBox.style.display = 'block';
+    errBox.textContent = err.message;
+    backendInfo.textContent = 'WebGL2 compile failed';
+    return;
+  }
+
+  const quadBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const posLoc = gl.getAttribLocation(prog, 'a_pos');
+  gl.enableVertexAttribArray(posLoc);
+  gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+  function makeTex() {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tex;
+  }
+
+  const bgTex = makeTex();
+  const blurBgTex = makeTex();
+  const fgTex = makeTex();
+
+  const uLoc = (n) => gl.getUniformLocation(prog, n);
+  const uniforms = {
+    bg: uLoc('u_bg'),
+    blurBg: uLoc('u_blur_bg'),
+    fg: uLoc('u_fg'),
+    size: uLoc('u_size'),
+    islandCount: uLoc('u_island_count'),
+    rects: uLoc('u_rects[0]'),
+    cornerRatios: uLoc('u_corner_ratios[0]'),
+    backend: uLoc('u_backend'),
+    isDark: uLoc('u_is_dark'),
+    refractionPx: uLoc('u_refraction_px'),
+    bevelPx: uLoc('u_bevel_px'),
+    blurPx: uLoc('u_blur_px'),
+    dispersionPx: uLoc('u_dispersion_px'),
+    rimIntensity: uLoc('u_rim_intensity'),
+    saturation: uLoc('u_saturation'),
+    tintAlpha: uLoc('u_tint_alpha'),
+    dpr: uLoc('u_dpr'),
+  };
+
+  function uploadTex(unit, tex, canvas) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+  }
+
+  function syncUi() {
+    document.getElementById('btnLayoutProjects').classList.toggle('active', state.layout === 'projects');
+    document.getElementById('btnLayoutChat').classList.toggle('active', state.layout === 'chat');
+    document.getElementById('btnLayoutMulti').classList.toggle('active', state.layout === 'multi');
+    document.getElementById('btnShader').classList.toggle('active', state.backend === 'shader');
+    document.getElementById('btnBlur').classList.toggle('active', state.backend === 'blur');
+    document.getElementById('btnClean').classList.toggle('active', state.scene === 'clean');
+    document.getElementById('btnScrolled').classList.toggle('active', state.scene === 'scrolled');
+    document.getElementById('btnLight').classList.toggle('active', state.theme === 'light');
+    document.getElementById('btnDark').classList.toggle('active', state.theme === 'dark');
+
+    document.querySelectorAll('[data-preset]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.preset === state.activePreset);
+    });
+
+    const isShader = state.backend === 'shader';
+    document.querySelectorAll('.shader-only').forEach((el) => el.classList.toggle('dimmed', !isShader));
+    document.querySelectorAll('.blur-only').forEach((el) => el.classList.toggle('dimmed', isShader));
+
+    document.getElementById('chkScrim').checked = state.scrimEnabled;
+    document.getElementById('chkForceScrim').checked = state.forceScrim;
+
+    document.getElementById('slScroll').value = state.scrollY;
+    document.getElementById('slScrim').value = currentScrimAlpha();
+    document.getElementById('slBevel').value = state.shaderBevelWidth;
+    document.getElementById('slRefraction').value = state.shaderRefraction;
+    document.getElementById('slBlurRadius').value = state.shaderBlurRadius;
+    document.getElementById('slDispersion').value = state.shaderDispersion;
+    document.getElementById('slRim').value = state.shaderRimIntensity;
+    document.getElementById('slSat').value = state.shaderSaturation;
+    document.getElementById('slSigma').value = state.blurSigma;
+    document.getElementById('slTint').value = currentTintAlpha();
+
+    document.getElementById('valScroll').textContent = `${state.scrollY} px`;
+    document.getElementById('valScrim').textContent = currentScrimAlpha().toFixed(2);
+    document.getElementById('valBevel').textContent = `${state.shaderBevelWidth.toFixed(1)} dp`;
+    document.getElementById('valRefraction').textContent = `${state.shaderRefraction.toFixed(1)} dp`;
+    document.getElementById('valBlurRadius').textContent = `${state.shaderBlurRadius.toFixed(1)} dp`;
+    document.getElementById('valDispersion').textContent = `${state.shaderDispersion.toFixed(2)} dp`;
+    document.getElementById('valRim').textContent = state.shaderRimIntensity.toFixed(2);
+    document.getElementById('valSat').textContent = state.shaderSaturation.toFixed(2);
+    document.getElementById('valSigma').textContent = `${state.blurSigma.toFixed(1)} dp`;
+    document.getElementById('valTint').textContent = currentTintAlpha().toFixed(2);
+
+    const ratio = (state.shaderBevelWidth / (ISLAND_H / 2)) * 100;
+    bevelRatioEl.textContent = `bevel / radius = ${state.shaderBevelWidth.toFixed(1)} / 22.0 = ${ratio.toFixed(1)}%`;
+
+    const themeLabel = state.theme === 'dark' ? 'Dark' : 'Light';
+    statusTag.textContent = `${themeLabel} · ${state.layout} · ${state.scene} · ${state.backend}`;
+
+    if (isShader) {
+      const ratioNote = ratio > 55
+        ? `当前倒角占比 <code>${ratio.toFixed(1)}%</code>（偏厚）：44dp 圆球中心平静区被压缩，高对比文字穿过时容易扭曲过度。`
+        : `当前倒角占比 <code>${ratio.toFixed(1)}%</code>（均衡）：边缘呈现清晰 Snell 折射倒角，同时保留圆球中心光学稳定区。`;
+      modeNote.innerHTML = `<strong>Shader 模式：</strong>1:1 复现 <code>lib/shaders/liquid_glass.frag</code>（<code>u_size = 780×1688</code> 全屏纹理 + 每岛物理 <code>u_rect</code>）。${ratioNote}`;
+      dartOut.textContent =
+`// Floating AppBar 44dp island tuning (${state.activePreset || 'custom'})
+shaderBevelWidth: ${state.shaderBevelWidth.toFixed(1)},   // ${ratio.toFixed(1)}% of 22dp orb radius
+shaderRefraction: ${state.shaderRefraction.toFixed(1)},
+shaderBlurRadius: ${state.shaderBlurRadius.toFixed(1)},
+shaderDispersion: ${state.shaderDispersion.toFixed(2)},
+shaderRimIntensity: ${state.shaderRimIntensity.toFixed(2)},
+shaderSaturation: ${state.shaderSaturation.toFixed(2)},
+tintAlpha (${themeLabel}): ${currentTintAlpha().toFixed(2)},
+topScrimAlpha (${themeLabel}): ${currentScrimAlpha().toFixed(2)}, // enabled=${state.scrimEnabled} on scrolledUnder`;
+    } else {
+      modeNote.innerHTML = `<strong>Gaussian Blur 模式：</strong>模拟 <code>BackdropGroup</code> 共享离屏模糊（<code>sigma = ${state.blurSigma.toFixed(1)}dp</code>），叠加中性玻璃染色与 <code>MorphGlassRimPainter</code> 后置高光描边。`;
+      dartOut.textContent =
+`// Floating AppBar 44dp blur tuning
+glassEffect: MorphGlassEffect.blur,
+blurSigma: ${state.blurSigma.toFixed(1)},
+tintAlpha (${themeLabel}): ${currentTintAlpha().toFixed(2)},
+topScrimAlpha (${themeLabel}): ${currentScrimAlpha().toFixed(2)}, // enabled=${state.scrimEnabled} on scrolledUnder`;
+    }
+  }
+
+  function render() {
+    renderBackdrop();
+    renderForeground();
+
+    const islands = getIslands();
+    const rects = new Float32Array(16);
+    const ratios = new Float32Array(4);
+    islands.forEach((isl, i) => {
+      rects[i * 4 + 0] = isl.x * DPR;
+      rects[i * 4 + 1] = isl.y * DPR;
+      rects[i * 4 + 2] = isl.w * DPR;
+      rects[i * 4 + 3] = isl.h * DPR;
+      ratios[i] = 0.5;
+    });
+
+    gl.viewport(0, 0, W, H);
+    gl.useProgram(prog);
+    uploadTex(0, bgTex, bgCanvas);
+    uploadTex(1, blurBgTex, blurBgCanvas);
+    uploadTex(2, fgTex, fgCanvas);
+
+    gl.uniform1i(uniforms.bg, 0);
+    gl.uniform1i(uniforms.blurBg, 1);
+    gl.uniform1i(uniforms.fg, 2);
+    gl.uniform2f(uniforms.size, W, H);
+    gl.uniform1i(uniforms.islandCount, islands.length);
+    gl.uniform4fv(uniforms.rects, rects);
+    gl.uniform1fv(uniforms.cornerRatios, ratios);
+    gl.uniform1i(uniforms.backend, state.backend === 'shader' ? 0 : 1);
+    gl.uniform1f(uniforms.isDark, state.theme === 'dark' ? 1.0 : 0.0);
+    gl.uniform1f(uniforms.refractionPx, state.shaderRefraction * DPR);
+    gl.uniform1f(uniforms.bevelPx, state.shaderBevelWidth * DPR);
+    gl.uniform1f(uniforms.blurPx, state.shaderBlurRadius * DPR);
+    gl.uniform1f(uniforms.dispersionPx, state.shaderDispersion * DPR);
+    gl.uniform1f(uniforms.rimIntensity, state.shaderRimIntensity);
+    gl.uniform1f(uniforms.saturation, state.shaderSaturation);
+    gl.uniform1f(uniforms.tintAlpha, currentTintAlpha());
+    gl.uniform1f(uniforms.dpr, DPR);
+
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    // Exact uniform-aspect 2× magnification of AppBar (y = 44..122 logical px = 78dp -> 156px)
+    zoomCtx.imageSmoothingEnabled = true;
+    zoomCtx.clearRect(0, 0, zoomCanvas.width, zoomCanvas.height);
+    zoomCtx.drawImage(
+      glCanvas,
+      0, 44 * DPR, W, 78 * DPR,
+      0, 0, zoomCanvas.width, zoomCanvas.height
+    );
+
+    syncUi();
+  }
+
+  function applyPreset(name) {
+    const p = PRESETS[name];
+    if (!p) return;
+    Object.assign(state, p);
+    state.activePreset = name;
+    render();
+  }
+
+  document.getElementById('btnLayoutProjects').onclick = () => { state.layout = 'projects'; render(); };
+  document.getElementById('btnLayoutChat').onclick = () => { state.layout = 'chat'; render(); };
+  document.getElementById('btnLayoutMulti').onclick = () => { state.layout = 'multi'; render(); };
+  document.getElementById('btnShader').onclick = () => {
+    state.backend = 'shader';
+    state.tintAlphaDark = 0.38;
+    state.tintAlphaLight = 0.28;
+    state.activePreset = state.shaderBevelWidth >= 13 ? 'globalDefault' : 'calibrated44';
+    render();
+  };
+  document.getElementById('btnBlur').onclick = () => {
+    state.backend = 'blur';
+    state.tintAlphaDark = 0.50;
+    state.tintAlphaLight = 0.45;
+    state.activePreset = 'blurRecommended';
+    render();
+  };
+  document.getElementById('btnClean').onclick = () => { state.scene = 'clean'; render(); };
+  document.getElementById('btnScrolled').onclick = () => { state.scene = 'scrolled'; render(); };
+  document.getElementById('btnLight').onclick = () => { state.theme = 'light'; render(); };
+  document.getElementById('btnDark').onclick = () => { state.theme = 'dark'; render(); };
+
+  document.querySelectorAll('[data-preset]').forEach((btn) => {
+    btn.onclick = () => applyPreset(btn.dataset.preset);
+  });
+
+  document.getElementById('chkScrim').onchange = (e) => { state.scrimEnabled = e.target.checked; render(); };
+  document.getElementById('chkForceScrim').onchange = (e) => { state.forceScrim = e.target.checked; render(); };
+
+  const bindRange = (id, handler) => {
+    document.getElementById(id).oninput = (e) => {
+      handler(parseFloat(e.target.value));
+      render();
+    };
+  };
+  bindRange('slScroll', (v) => { state.scrollY = v; });
+  bindRange('slScrim', (v) => {
+    if (state.theme === 'dark') state.scrimAlphaDark = v;
+    else state.scrimAlphaLight = v;
+  });
+  bindRange('slBevel', (v) => { state.shaderBevelWidth = v; state.activePreset = ''; });
+  bindRange('slRefraction', (v) => { state.shaderRefraction = v; state.activePreset = ''; });
+  bindRange('slBlurRadius', (v) => { state.shaderBlurRadius = v; state.activePreset = ''; });
+  bindRange('slDispersion', (v) => { state.shaderDispersion = v; state.activePreset = ''; });
+  bindRange('slRim', (v) => { state.shaderRimIntensity = v; state.activePreset = ''; });
+  bindRange('slSat', (v) => { state.shaderSaturation = v; state.activePreset = ''; });
+  bindRange('slSigma', (v) => { state.blurSigma = v; state.activePreset = ''; });
+  bindRange('slTint', (v) => {
+    if (state.theme === 'dark') state.tintAlphaDark = v;
+    else state.tintAlphaLight = v;
+    state.activePreset = '';
+  });
+
+  window.__appBarLab = {
+    getState: () => ({ ...state }),
+    setState: (patch) => {
+      Object.assign(state, patch || {});
+      render();
+      return { ...state };
+    },
+    preset: (name) => {
+      applyPreset(name);
+      return { ...state };
+    },
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>
