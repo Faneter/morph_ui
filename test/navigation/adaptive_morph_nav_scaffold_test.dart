@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:morph_ui/morph_ui.dart';
@@ -558,5 +559,444 @@ void main() {
     expect(scopeTop, greaterThanOrEqualTo(kToolbarHeight));
     expect(tester.getTopLeft(find.byType(NavigationRail)).dy,
         greaterThanOrEqualTo(kToolbarHeight));
+  });
+
+  testWidgets(
+      'bottomAccessory stacks above dock, shares BackdropGroup, and exposes combined bottom inset on frame 1',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    double? mediaBottom;
+    double? scopeBottom;
+    double? chromeBottom;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: MorphThemePresets.buildTheme(
+          seedColor: const Color(0xFF007AFF),
+          brightness: Brightness.light,
+          morphTheme: const MorphThemeData(
+            style: MorphUiStyle.cupertino,
+            enableHaptics: false,
+          ),
+        ),
+        home: AdaptiveMorphNavScaffold(
+          destinations: _destinations,
+          selectedIndex: 0,
+          onDestinationSelected: (_) {},
+          action: MorphNavAction(
+            icon: Icons.add,
+            tooltip: 'Add',
+            onPressed: () {},
+          ),
+          bottomAccessory: const MorphFloatingComposer(
+            key: ValueKey<String>('composer'),
+            hintText: 'Quick entry',
+          ),
+          body: Builder(
+            builder: (context) {
+              mediaBottom = MediaQuery.paddingOf(context).bottom;
+              scopeBottom = MorphNavScope.bottomPaddingOf(context, extra: 0);
+              chromeBottom = MorphChromeInsetsScope.bottomInsetOf(context);
+              return const SizedBox.expand();
+            },
+          ),
+        ),
+      ),
+    );
+
+    final navRect = tester.getRect(find.byType(MorphFloatingNavBar));
+    final composerRect =
+        tester.getRect(find.byKey(const ValueKey<String>('composer')));
+
+    expect(composerRect.bottom, lessThanOrEqualTo(navRect.top + 8.1));
+    expect(find.byType(BackdropGroup), findsOneWidget);
+    expect(mediaBottom, isNotNull);
+    expect(mediaBottom!, greaterThan(110.0));
+    expect(scopeBottom, closeTo(mediaBottom!, 0.1));
+    expect(chromeBottom, closeTo(mediaBottom!, 0.1));
+  });
+
+  testWidgets(
+      'bottomAccessory lifts independently with keyboard while dock stays stationary and tray anchors above composer',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.view.resetViewInsets();
+    });
+
+    Widget buildApp({required bool expanded, required double trayHeight}) {
+      return MaterialApp(
+        theme: MorphThemePresets.buildTheme(
+          seedColor: const Color(0xFF007AFF),
+          brightness: Brightness.light,
+          morphTheme: const MorphThemeData(
+            style: MorphUiStyle.material,
+            enableHaptics: false,
+          ),
+        ),
+        home: AdaptiveMorphNavScaffold(
+          destinations: _destinations,
+          selectedIndex: 0,
+          onDestinationSelected: (_) {},
+          bottomAccessoryGap: 8.0,
+          isBottomAccessoryExpanded: expanded,
+          bottomAccessory: const MorphFloatingComposer(
+            key: ValueKey<String>('composer'),
+            hintText: 'Formula',
+          ),
+          bottomAccessoryTray: MorphComposerTray(
+            key: const ValueKey<String>('tray'),
+            animateSize: false,
+            child: SizedBox(height: trayHeight, child: const Text('Preview')),
+          ),
+          body: const SizedBox.expand(),
+        ),
+      );
+    }
+
+    await tester.pumpWidget(buildApp(expanded: false, trayHeight: 60));
+    await tester.pumpAndSettle();
+
+    final idleNavBottom =
+        tester.getRect(find.byType(MorphFloatingNavBar)).bottom;
+    final idleComposerBottom =
+        tester.getRect(find.byKey(const ValueKey<String>('composer'))).bottom;
+
+    // Open soft keyboard (300dp) and expand tray.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpWidget(buildApp(expanded: true, trayHeight: 60));
+    await tester.pumpAndSettle();
+
+    final kbNavBottom =
+        tester.getRect(find.byType(MorphFloatingNavBar)).bottom;
+    final kbComposerRect =
+        tester.getRect(find.byKey(const ValueKey<String>('composer')));
+    final trayRectSmall =
+        tester.getRect(find.byKey(const ValueKey<String>('tray')));
+
+    // Dock stays stationary behind the keyboard.
+    expect(kbNavBottom, closeTo(idleNavBottom, 0.5));
+    // Composer lifts cleanly to viewInsets.bottom + gap (800 - 300 - 8 = 492).
+    expect(kbComposerRect.bottom, closeTo(492.0, 0.5));
+    expect(kbComposerRect.bottom, lessThan(idleComposerBottom));
+    // Tray anchors directly above composer with 8dp gap.
+    expect(trayRectSmall.bottom, closeTo(kbComposerRect.top - 8.0, 0.5));
+
+    // Growing tray height expands upward without moving the composer.
+    await tester.pumpWidget(buildApp(expanded: true, trayHeight: 140));
+    await tester.pumpAndSettle();
+
+    final kbComposerRectAfter =
+        tester.getRect(find.byKey(const ValueKey<String>('composer')));
+    final trayRectLarge =
+        tester.getRect(find.byKey(const ValueKey<String>('tray')));
+
+    expect(kbComposerRectAfter.top, closeTo(kbComposerRect.top, 0.5));
+    expect(kbComposerRectAfter.bottom, closeTo(kbComposerRect.bottom, 0.5));
+    expect(trayRectLarge.bottom, closeTo(kbComposerRectAfter.top - 8.0, 0.5));
+    expect(trayRectLarge.top, lessThan(trayRectSmall.top));
+  });
+
+  testWidgets(
+      'expanded bottomAccessory dismisses via barrier tap, PopScope back, and Escape key',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    var dismissCount = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: MorphThemePresets.buildTheme(
+          seedColor: const Color(0xFF007AFF),
+          brightness: Brightness.light,
+          morphTheme: const MorphThemeData(
+            style: MorphUiStyle.material,
+            enableHaptics: false,
+          ),
+        ),
+        home: AdaptiveMorphNavScaffold(
+          destinations: _destinations,
+          selectedIndex: 0,
+          onDestinationSelected: (_) {},
+          isBottomAccessoryExpanded: true,
+          onDismissBottomAccessory: () => dismissCount += 1,
+          bottomAccessory: const MorphFloatingComposer(
+            key: ValueKey<String>('composer'),
+            hintText: 'Formula',
+          ),
+          bottomAccessoryTray: const MorphComposerTray(
+            child: Text('Tray content'),
+          ),
+          body: const Center(child: Text('Body')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Tap background barrier area near the top.
+    await tester.tapAt(const Offset(195, 120));
+    await tester.pump();
+    expect(dismissCount, 1);
+
+    // System back button intercepted by PopScope.
+    final handled = await tester.binding.handlePopRoute();
+    expect(handled, isTrue);
+    expect(dismissCount, 2);
+
+    // Escape key dismissal.
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(dismissCount, 3);
+  });
+
+  testWidgets(
+      'hideAccessoryOnScroll toggles composer visibility and respects false override',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    double? chromeBottom;
+
+    Future<void> pumpMode({
+      required MorphNavScrollBehavior behavior,
+      required bool hideAccessoryOnScroll,
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: MorphThemePresets.buildTheme(
+            seedColor: const Color(0xFF007AFF),
+            brightness: Brightness.light,
+            morphTheme: const MorphThemeData(
+              style: MorphUiStyle.material,
+              enableHaptics: false,
+            ),
+          ),
+          home: AdaptiveMorphNavScaffold(
+            destinations: _destinations,
+            selectedIndex: 0,
+            onDestinationSelected: (_) {},
+            scrollBehavior: behavior,
+            hideAccessoryOnScroll: hideAccessoryOnScroll,
+            bottomAccessory: const MorphFloatingComposer(
+              key: ValueKey<String>('composer'),
+              hintText: 'Formula',
+            ),
+            body: Builder(
+              builder: (context) {
+                chromeBottom = MorphChromeInsetsScope.bottomInsetOf(context);
+                return ListView.builder(
+                  key: const ValueKey<String>('scroll_list'),
+                  itemCount: 40,
+                  itemBuilder: (_, i) => SizedBox(
+                    height: 80,
+                    child: Text('Row $i'),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    // compact + hideAccessoryOnScroll: true -> fades out on scroll down.
+    await pumpMode(
+      behavior: MorphNavScrollBehavior.compact,
+      hideAccessoryOnScroll: true,
+    );
+    await tester.drag(
+      find.byKey(const ValueKey<String>('scroll_list')),
+      const Offset(0, -240),
+    );
+    await tester.pumpAndSettle();
+
+    final hiddenOpacity = tester.widget<AnimatedOpacity>(
+      find
+          .ancestor(
+            of: find.byKey(const ValueKey<String>('composer')),
+            matching: find.byType(AnimatedOpacity),
+          )
+          .first,
+    );
+    expect(hiddenOpacity.opacity, 0.0);
+
+    // Scroll back up -> restores composer.
+    await tester.drag(
+      find.byKey(const ValueKey<String>('scroll_list')),
+      const Offset(0, 160),
+    );
+    await tester.pumpAndSettle();
+
+    final restoredOpacity = tester.widget<AnimatedOpacity>(
+      find
+          .ancestor(
+            of: find.byKey(const ValueKey<String>('composer')),
+            matching: find.byType(AnimatedOpacity),
+          )
+          .first,
+    );
+    expect(restoredOpacity.opacity, 1.0);
+
+    // hide + hideAccessoryOnScroll: false -> stays visible and chromeInset tracks composer.
+    await pumpMode(
+      behavior: MorphNavScrollBehavior.hide,
+      hideAccessoryOnScroll: false,
+    );
+    await tester.drag(
+      find.byKey(const ValueKey<String>('scroll_list')),
+      const Offset(0, -240),
+    );
+    await tester.pumpAndSettle();
+
+    final pinnedOpacity = tester.widget<AnimatedOpacity>(
+      find
+          .ancestor(
+            of: find.byKey(const ValueKey<String>('composer')),
+            matching: find.byType(AnimatedOpacity),
+          )
+          .first,
+    );
+    expect(pinnedOpacity.opacity, 1.0);
+    expect(chromeBottom, greaterThanOrEqualTo(50.0));
+  });
+
+  testWidgets(
+      'wide NavigationRail mode centers and caps bottomAccessory width in LTR and RTL',
+      (tester) async {
+    tester.view.physicalSize = const Size(960, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    double? chromeBottom;
+
+    Future<void> pumpDir(TextDirection dir) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: MorphThemePresets.buildTheme(
+            seedColor: const Color(0xFF007AFF),
+            brightness: Brightness.light,
+            morphTheme: const MorphThemeData(
+              style: MorphUiStyle.material,
+              enableHaptics: false,
+            ),
+          ),
+          home: Directionality(
+            textDirection: dir,
+            child: AdaptiveMorphNavScaffold(
+              destinations: _destinations,
+              selectedIndex: 0,
+              onDestinationSelected: (_) {},
+              bottomAccessoryMaxWidth: 640.0,
+              bottomAccessory: const MorphFloatingComposer(
+                key: ValueKey<String>('composer'),
+                hintText: 'Wide composer',
+              ),
+              body: Builder(
+                builder: (context) {
+                  chromeBottom = MorphChromeInsetsScope.bottomInsetOf(context);
+                  return const SizedBox.expand(key: ValueKey<String>('pane'));
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await pumpDir(TextDirection.ltr);
+    final ltrPane = tester.getRect(find.byKey(const ValueKey<String>('pane')));
+    final ltrComposer =
+        tester.getRect(find.byKey(const ValueKey<String>('composer')));
+    expect(ltrComposer.width, closeTo(640.0, 0.5));
+    expect(ltrComposer.center.dx, closeTo(ltrPane.center.dx, 0.5));
+    expect(chromeBottom, greaterThanOrEqualTo(50.0));
+
+    await pumpDir(TextDirection.rtl);
+    final rtlPane = tester.getRect(find.byKey(const ValueKey<String>('pane')));
+    final rtlComposer =
+        tester.getRect(find.byKey(const ValueKey<String>('composer')));
+    expect(rtlComposer.width, closeTo(640.0, 0.5));
+    expect(rtlComposer.center.dx, closeTo(rtlPane.center.dx, 0.5));
+  });
+
+  testWidgets(
+      'breakpoint resize preserves bottomAccessory text and body scroll offset',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final scrollController = ScrollController();
+    final textController = TextEditingController();
+    addTearDown(scrollController.dispose);
+    addTearDown(textController.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: MorphThemePresets.buildTheme(
+          seedColor: const Color(0xFF007AFF),
+          brightness: Brightness.light,
+          morphTheme: const MorphThemeData(
+            style: MorphUiStyle.material,
+            enableHaptics: false,
+          ),
+        ),
+        home: AdaptiveMorphNavScaffold(
+          destinations: _destinations,
+          selectedIndex: 0,
+          onDestinationSelected: (_) {},
+          bottomAccessory: MorphFloatingComposer(
+            key: const ValueKey<String>('composer'),
+            controller: textController,
+            hintText: 'Draft',
+          ),
+          body: _StatefulScrollTab(scrollController: scrollController),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'Tea 15 + Cake 20');
+    scrollController.jumpTo(260);
+    await tester.pump();
+
+    tester.view.physicalSize = const Size(840, 800);
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(textController.text, 'Tea 15 + Cake 20');
+    expect(scrollController.offset, 260);
+
+    tester.view.physicalSize = const Size(390, 800);
+    await tester.pumpAndSettle();
+    expect(find.byType(MorphFloatingNavBar), findsOneWidget);
+    expect(textController.text, 'Tea 15 + Cake 20');
+    expect(scrollController.offset, 260);
   });
 }
