@@ -325,7 +325,7 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
       },
     );
 
-    final Widget groupedRow = isCupertino
+    final Widget groupedRow = isCupertino && BackdropGroup.of(context) == null
         ? BackdropGroup(backdropKey: _backdropKey, child: islandsRow)
         : islandsRow;
 

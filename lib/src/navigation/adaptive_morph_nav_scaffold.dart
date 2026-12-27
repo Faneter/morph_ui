@@ -134,6 +134,14 @@ class AdaptiveMorphNavScaffold extends StatefulWidget {
     this.showBottomScrim = true,
     this.scrollBehavior,
     this.scrollMinimizeThreshold = 28.0,
+    this.bottomAccessory,
+    this.bottomAccessoryTray,
+    this.isBottomAccessoryExpanded = false,
+    this.onDismissBottomAccessory,
+    this.hideAccessoryOnScroll = true,
+    this.bottomAccessoryGap = 8.0,
+    this.bottomAccessoryMaxWidth = 640.0,
+    this.bottomAccessoryBarrierColor,
   })  : assert(
           destinations.length > 0,
           'AdaptiveMorphNavScaffold requires at least one destination.',
@@ -141,6 +149,14 @@ class AdaptiveMorphNavScaffold extends StatefulWidget {
         assert(
           scrollMinimizeThreshold > 0,
           'scrollMinimizeThreshold must be greater than zero.',
+        ),
+        assert(
+          bottomAccessoryGap >= 0,
+          'bottomAccessoryGap must be non-negative.',
+        ),
+        assert(
+          bottomAccessoryMaxWidth > 0,
+          'bottomAccessoryMaxWidth must be greater than zero.',
         );
 
   /// Top-level navigation destinations shared by dock and rail modes.
@@ -207,15 +223,246 @@ class AdaptiveMorphNavScaffold extends StatefulWidget {
   /// [MorphNavScrollBehavior.compact] or [MorphNavScrollBehavior.hide].
   final double scrollMinimizeThreshold;
 
+  /// Optional persistent bottom accessory (such as a `MorphFloatingComposer`)
+  /// docked above [MorphFloatingNavBar] in narrow mode and centered in the main
+  /// content pane in wide [NavigationRail] mode.
+  ///
+  /// When the soft keyboard opens, [MorphFloatingNavBar] remains stationary
+  /// behind the keyboard while [bottomAccessory] and [bottomAccessoryTray] lift
+  /// independently with `viewInsets.bottom`.
+  final Widget? bottomAccessory;
+
+  /// Optional floating tray (such as a `MorphComposerTray`) anchored directly
+  /// above [bottomAccessory] when [isBottomAccessoryExpanded] is `true`.
+  final Widget? bottomAccessoryTray;
+
+  /// Whether [bottomAccessory] is currently in its expanded editing state,
+  /// showing the scrim barrier, [bottomAccessoryTray], and intercepting system
+  /// back / Escape dismissal when [onDismissBottomAccessory] is provided.
+  final bool isBottomAccessoryExpanded;
+
+  /// Called when the user taps the background barrier, presses system back, or
+  /// presses Escape while [isBottomAccessoryExpanded] is `true`.
+  final VoidCallback? onDismissBottomAccessory;
+
+  /// Whether [bottomAccessory] collapses with vertical scrolling when
+  /// [scrollBehavior] is [MorphNavScrollBehavior.compact] or
+  /// [MorphNavScrollBehavior.hide] (never hides while expanded or while the
+  /// keyboard is visible). Defaults to `true`.
+  final bool hideAccessoryOnScroll;
+
+  /// Vertical spacing between [MorphFloatingNavBar] (or the soft keyboard) and
+  /// [bottomAccessory], and between [bottomAccessory] and
+  /// [bottomAccessoryTray]. Defaults to `8.0`.
+  final double bottomAccessoryGap;
+
+  /// Maximum width of [bottomAccessory] and [bottomAccessoryTray] in wide
+  /// [NavigationRail] mode. Defaults to `640.0`.
+  final double bottomAccessoryMaxWidth;
+
+  /// Optional scrim barrier color shown behind [bottomAccessory] and
+  /// [bottomAccessoryTray] when [isBottomAccessoryExpanded] is `true`.
+  final Color? bottomAccessoryBarrierColor;
+
   @override
   State<AdaptiveMorphNavScaffold> createState() =>
       _AdaptiveMorphNavScaffoldState();
 }
 
-class _AdaptiveMorphNavScaffoldState extends State<AdaptiveMorphNavScaffold> {
+enum _MorphAccessorySlot { scaffold, barrier, accessory, tray }
+
+class _MorphAccessoryBodyConstraints extends BoxConstraints {
+  const _MorphAccessoryBodyConstraints({
+    required super.maxWidth,
+    required super.maxHeight,
+    required this.extraBottomInset,
+    required this.accessoryChromeInset,
+  });
+
+  final double extraBottomInset;
+  final double accessoryChromeInset;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is _MorphAccessoryBodyConstraints &&
+        super == other &&
+        other.extraBottomInset == extraBottomInset &&
+        other.accessoryChromeInset == accessoryChromeInset;
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(super.hashCode, extraBottomInset, accessoryChromeInset);
+}
+
+class _MorphAccessoryLayoutDelegate extends MultiChildLayoutDelegate {
+  _MorphAccessoryLayoutDelegate({
+    required this.horizontalMargin,
+    required this.maxWidth,
+    required this.dockBaseBottom,
+    required this.viewInsetsBottom,
+    required this.topSafePadding,
+    required this.bottomAccessoryGap,
+    required this.navBarTopPadding,
+    required this.navBarBottomMargin,
+    required this.useRail,
+    required this.isNavBarHidden,
+    required this.isAccessoryHiddenByScroll,
+  });
+
+  final double horizontalMargin;
+  final double? maxWidth;
+  final double dockBaseBottom;
+  final double viewInsetsBottom;
+  final double topSafePadding;
+  final double bottomAccessoryGap;
+  final double navBarTopPadding;
+  final double navBarBottomMargin;
+  final bool useRail;
+  final bool isNavBarHidden;
+  final bool isAccessoryHiddenByScroll;
+
+  @override
+  void performLayout(Size size) {
+    final availableWidth = math.max(0.0, size.width - horizontalMargin * 2);
+    final slotWidth = maxWidth != null
+        ? math.min(availableWidth, maxWidth!)
+        : availableWidth;
+    final slotX = (size.width - slotWidth) / 2;
+
+    Size accessorySize = Size.zero;
+    if (hasChild(_MorphAccessorySlot.accessory)) {
+      final maxAccessoryHeight =
+          math.max(0.0, size.height - topSafePadding - bottomAccessoryGap);
+      accessorySize = layoutChild(
+        _MorphAccessorySlot.accessory,
+        BoxConstraints(
+          minWidth: slotWidth,
+          maxWidth: slotWidth,
+          maxHeight: maxAccessoryHeight,
+        ),
+      );
+    }
+
+    final keyboardBottom =
+        viewInsetsBottom > 0 ? viewInsetsBottom + bottomAccessoryGap : 0.0;
+    final accessoryBottom = math.max(dockBaseBottom, keyboardBottom);
+    final accessoryTop = math.max(
+      topSafePadding,
+      size.height - accessoryBottom - accessorySize.height,
+    );
+
+    if (hasChild(_MorphAccessorySlot.accessory)) {
+      positionChild(_MorphAccessorySlot.accessory, Offset(slotX, accessoryTop));
+    }
+
+    if (hasChild(_MorphAccessorySlot.tray)) {
+      final maxTrayHeight =
+          math.max(0.0, accessoryTop - topSafePadding - bottomAccessoryGap);
+      final traySize = layoutChild(
+        _MorphAccessorySlot.tray,
+        BoxConstraints(
+          minWidth: slotWidth,
+          maxWidth: slotWidth,
+          maxHeight: maxTrayHeight,
+        ),
+      );
+      final trayTop = math.max(
+        topSafePadding,
+        accessoryTop - bottomAccessoryGap - traySize.height,
+      );
+      positionChild(_MorphAccessorySlot.tray, Offset(slotX, trayTop));
+    }
+
+    final double extraBottomInset;
+    final double accessoryChromeInset;
+    if (isAccessoryHiddenByScroll) {
+      extraBottomInset = 0.0;
+      accessoryChromeInset = 0.0;
+    } else if (useRail) {
+      extraBottomInset = navBarBottomMargin + accessorySize.height;
+      accessoryChromeInset = extraBottomInset;
+    } else if (isNavBarHidden) {
+      extraBottomInset = 0.0;
+      accessoryChromeInset = navBarBottomMargin + accessorySize.height;
+    } else {
+      extraBottomInset = math.max(
+        0.0,
+        (bottomAccessoryGap - navBarTopPadding) + accessorySize.height,
+      );
+      accessoryChromeInset = extraBottomInset;
+    }
+
+    if (hasChild(_MorphAccessorySlot.scaffold)) {
+      layoutChild(
+        _MorphAccessorySlot.scaffold,
+        _MorphAccessoryBodyConstraints(
+          maxWidth: size.width,
+          maxHeight: size.height,
+          extraBottomInset: extraBottomInset,
+          accessoryChromeInset: accessoryChromeInset,
+        ),
+      );
+      positionChild(_MorphAccessorySlot.scaffold, Offset.zero);
+    }
+
+    if (hasChild(_MorphAccessorySlot.barrier)) {
+      layoutChild(_MorphAccessorySlot.barrier, BoxConstraints.tight(size));
+      positionChild(_MorphAccessorySlot.barrier, Offset.zero);
+    }
+  }
+
+  @override
+  bool shouldRelayout(covariant _MorphAccessoryLayoutDelegate oldDelegate) {
+    return oldDelegate.horizontalMargin != horizontalMargin ||
+        oldDelegate.maxWidth != maxWidth ||
+        oldDelegate.dockBaseBottom != dockBaseBottom ||
+        oldDelegate.viewInsetsBottom != viewInsetsBottom ||
+        oldDelegate.topSafePadding != topSafePadding ||
+        oldDelegate.bottomAccessoryGap != bottomAccessoryGap ||
+        oldDelegate.navBarTopPadding != navBarTopPadding ||
+        oldDelegate.navBarBottomMargin != navBarBottomMargin ||
+        oldDelegate.useRail != useRail ||
+        oldDelegate.isNavBarHidden != isNavBarHidden ||
+        oldDelegate.isAccessoryHiddenByScroll != isAccessoryHiddenByScroll;
+  }
+}
+
+class _AdaptiveMorphNavScaffoldState extends State<AdaptiveMorphNavScaffold>
+    with SingleTickerProviderStateMixin {
   final GlobalKey _bodyKey = GlobalKey(debugLabel: 'AdaptiveMorphNavBody');
+  final GlobalKey _accessoryKey =
+      GlobalKey(debugLabel: 'AdaptiveMorphNavBottomAccessory');
+  final GlobalKey _trayKey =
+      GlobalKey(debugLabel: 'AdaptiveMorphNavBottomAccessoryTray');
+  final BackdropKey _dockBackdropKey = BackdropKey();
   late final MorphScrollDirectionTracker _scrollTracker =
       MorphScrollDirectionTracker(threshold: widget.scrollMinimizeThreshold);
+  late final AnimationController _trayAnimController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+    reverseDuration: const Duration(milliseconds: 160),
+    value: widget.isBottomAccessoryExpanded ? 1.0 : 0.0,
+  );
+  late final Animation<double> _trayOpacity = CurvedAnimation(
+    parent: _trayAnimController,
+    curve: Curves.easeOut,
+    reverseCurve: Curves.easeIn,
+  );
+  late final Animation<Offset> _traySlide = Tween<Offset>(
+    begin: const Offset(0, 0.06),
+    end: Offset.zero,
+  ).animate(
+    CurvedAnimation(
+      parent: _trayAnimController,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    ),
+  );
+
+  double _extraBottomInset = 0.0;
+  double _accessoryChromeInset = 0.0;
 
   int get _clampedIndex =>
       widget.selectedIndex.clamp(0, widget.destinations.length - 1);
@@ -228,6 +475,25 @@ class _AdaptiveMorphNavScaffoldState extends State<AdaptiveMorphNavScaffold> {
         widget.scrollBehavior == MorphNavScrollBehavior.none) {
       _scrollTracker.reset();
     }
+    if (widget.isBottomAccessoryExpanded !=
+        oldWidget.isBottomAccessoryExpanded) {
+      final disableAnimations =
+          mounted && MediaQuery.disableAnimationsOf(context);
+      if (disableAnimations) {
+        _trayAnimController.value =
+            widget.isBottomAccessoryExpanded ? 1.0 : 0.0;
+      } else if (widget.isBottomAccessoryExpanded) {
+        _trayAnimController.forward();
+      } else {
+        _trayAnimController.reverse();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _trayAnimController.dispose();
+    super.dispose();
   }
 
   bool _handleScrollNotification(
@@ -268,20 +534,29 @@ class _AdaptiveMorphNavScaffoldState extends State<AdaptiveMorphNavScaffold> {
   }) {
     return Builder(
       builder: (bodyContext) {
-        final mediaPadding = MediaQuery.paddingOf(bodyContext);
-        final viewPadding = MediaQuery.viewPaddingOf(bodyContext);
+        final mq = MediaQuery.of(bodyContext);
+        final mediaPadding = mq.padding;
+        final viewPadding = mq.viewPadding;
+        final addedBottom = widget.bottomAccessory == null
+            ? 0.0
+            : _extraBottomInset;
+        final addedHiddenChrome = widget.bottomAccessory == null
+            ? 0.0
+            : _accessoryChromeInset;
+        final effectiveMediaPaddingBottom = mediaPadding.bottom + addedBottom;
         final effectiveBottomChromeInset = isBottomChromeHidden
-            ? viewPadding.bottom
+            ? viewPadding.bottom + addedHiddenChrome
             : (isUsingRail
-                ? math.max(mediaPadding.bottom, viewPadding.bottom)
-                : mediaPadding.bottom);
-        return MorphChromeInsetsScope(
+                ? math.max(mediaPadding.bottom, viewPadding.bottom) +
+                    addedBottom
+                : effectiveMediaPaddingBottom);
+        final Widget scoped = MorphChromeInsetsScope(
           bottomChromeInset: effectiveBottomChromeInset,
           topChromeInset: mediaPadding.top,
           isBottomChromeMinimized: isMinimized,
           child: MorphNavScope(
             isUsingRail: isUsingRail,
-            dockBottomInset: mediaPadding.bottom,
+            dockBottomInset: effectiveMediaPaddingBottom,
             isMinimized: isMinimized,
             child: KeyedSubtree(
               key: _bodyKey,
@@ -289,8 +564,190 @@ class _AdaptiveMorphNavScaffoldState extends State<AdaptiveMorphNavScaffold> {
             ),
           ),
         );
+        if (addedBottom <= 0) {
+          return scoped;
+        }
+        return MediaQuery(
+          data: mq.copyWith(
+            padding: mediaPadding.copyWith(bottom: effectiveMediaPaddingBottom),
+          ),
+          child: scoped,
+        );
       },
     );
+  }
+
+  Widget _wrapDismissHandlers({
+    required bool active,
+    required Widget child,
+  }) {
+    final onDismiss = widget.onDismissBottomAccessory;
+    final canDismiss = active && onDismiss != null;
+    final wrapped = PopScope(
+      canPop: !canDismiss,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && canDismiss) {
+          onDismiss();
+        }
+      },
+      child: child,
+    );
+    if (!canDismiss) {
+      return wrapped;
+    }
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.escape): onDismiss,
+      },
+      child: wrapped,
+    );
+  }
+
+  Widget _buildAccessoryOverlay({
+    required BuildContext context,
+    required MorphNavThemeData navTheme,
+    required bool isCupertino,
+    required bool disableAnimations,
+    required bool isExpanded,
+    required bool isAccessoryHiddenByScroll,
+    required bool isNavBarHidden,
+    required bool useRail,
+    required double dockBaseBottom,
+    required double viewInsetsBottom,
+    required double topSafePadding,
+    required double horizontalMargin,
+    required double? maxWidth,
+    required Widget Function(
+      BuildContext context,
+      double extraBottomInset,
+      double accessoryChromeInset,
+    ) scaffoldBuilder,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final defaultBarrier =
+        Colors.black.withValues(alpha: isDark ? 0.36 : 0.18);
+    final barrierColor = widget.bottomAccessoryBarrierColor ?? defaultBarrier;
+    final dismissLabel = MaterialLocalizations.of(context).modalBarrierDismissLabel;
+
+    final barrier = IgnorePointer(
+      ignoring: !isExpanded,
+      child: AnimatedOpacity(
+        opacity: isExpanded ? 1.0 : 0.0,
+        duration: disableAnimations
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        child: Semantics(
+          button: isExpanded,
+          label: isExpanded ? dismissLabel : null,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: isExpanded ? widget.onDismissBottomAccessory : null,
+            child: ColoredBox(color: barrierColor),
+          ),
+        ),
+      ),
+    );
+
+    final accessoryWidget = IgnorePointer(
+      ignoring: isAccessoryHiddenByScroll,
+      child: AnimatedSlide(
+        offset:
+            isAccessoryHiddenByScroll ? const Offset(0, 0.55) : Offset.zero,
+        duration: disableAnimations
+            ? Duration.zero
+            : const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        child: AnimatedOpacity(
+          opacity: isAccessoryHiddenByScroll ? 0.0 : 1.0,
+          duration: disableAnimations
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          child: KeyedSubtree(
+            key: _accessoryKey,
+            child: widget.bottomAccessory!,
+          ),
+        ),
+      ),
+    );
+
+    final Widget? trayChild = widget.bottomAccessoryTray == null
+        ? null
+        : AnimatedBuilder(
+            animation: _trayAnimController,
+            builder: (context, child) {
+              if (!isExpanded && _trayAnimController.isDismissed) {
+                return const SizedBox.shrink();
+              }
+              return IgnorePointer(
+                ignoring: !isExpanded,
+                child: FadeTransition(
+                  opacity: _trayOpacity,
+                  child: SlideTransition(
+                    position: _traySlide,
+                    child: child,
+                  ),
+                ),
+              );
+            },
+            child: KeyedSubtree(
+              key: _trayKey,
+              child: widget.bottomAccessoryTray!,
+            ),
+          );
+
+    final layout = CustomMultiChildLayout(
+      delegate: _MorphAccessoryLayoutDelegate(
+        horizontalMargin: horizontalMargin,
+        maxWidth: maxWidth,
+        dockBaseBottom: dockBaseBottom,
+        viewInsetsBottom: viewInsetsBottom,
+        topSafePadding: topSafePadding,
+        bottomAccessoryGap: widget.bottomAccessoryGap,
+        navBarTopPadding: navTheme.topPadding,
+        navBarBottomMargin: navTheme.bottomMargin,
+        useRail: useRail,
+        isNavBarHidden: isNavBarHidden,
+        isAccessoryHiddenByScroll: isAccessoryHiddenByScroll,
+      ),
+      children: <Widget>[
+        LayoutId(
+          id: _MorphAccessorySlot.scaffold,
+          child: LayoutBuilder(
+            builder: (ctx, constraints) {
+              if (constraints is _MorphAccessoryBodyConstraints) {
+                _extraBottomInset = constraints.extraBottomInset;
+                _accessoryChromeInset = constraints.accessoryChromeInset;
+                return scaffoldBuilder(
+                  ctx,
+                  constraints.extraBottomInset,
+                  constraints.accessoryChromeInset,
+                );
+              }
+              return scaffoldBuilder(ctx, _extraBottomInset, _accessoryChromeInset);
+            },
+          ),
+        ),
+        LayoutId(
+          id: _MorphAccessorySlot.barrier,
+          child: barrier,
+        ),
+        LayoutId(
+          id: _MorphAccessorySlot.accessory,
+          child: accessoryWidget,
+        ),
+        if (trayChild != null)
+          LayoutId(
+            id: _MorphAccessorySlot.tray,
+            child: trayChild,
+          ),
+      ],
+    );
+
+    return isCupertino
+        ? BackdropGroup(backdropKey: _dockBackdropKey, child: layout)
+        : layout;
   }
 
   Widget _buildRailLeadingAction(BuildContext context, MorphNavAction action) {
@@ -355,19 +812,55 @@ class _AdaptiveMorphNavScaffoldState extends State<AdaptiveMorphNavScaffold> {
     final breakpoint = widget.railBreakpoint ?? navTheme.railBreakpoint;
     final useRail = MediaQuery.sizeOf(context).width >= breakpoint;
     final index = _clampedIndex;
+    final hasAccessory = widget.bottomAccessory != null;
+    final isExpanded = hasAccessory && widget.isBottomAccessoryExpanded;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final isCupertino = isMorphCupertino(context, override: widget.style);
+    final mq = MediaQuery.of(context);
+    final viewInsetsBottom = mq.viewInsets.bottom;
+    final viewPaddingBottom = mq.viewPadding.bottom;
 
     if (useRail) {
-      return Scaffold(
+      final railScaffold = Scaffold(
         appBar: widget.appBar,
         backgroundColor: widget.backgroundColor,
         extendBodyBehindAppBar: widget.extendBodyBehindAppBar,
+        resizeToAvoidBottomInset: hasAccessory ? false : null,
         body: SafeArea(
           top: widget.appBar == null && !widget.extendBodyBehindAppBar,
+          bottom: !hasAccessory,
           child: Builder(
             builder: (railBodyContext) {
               final railTopPad = widget.extendBodyBehindAppBar
                   ? MediaQuery.paddingOf(railBodyContext).top
                   : 0.0;
+              final Widget mainPane;
+              if (!hasAccessory) {
+                mainPane = _buildScopedBody(
+                  isUsingRail: true,
+                  isMinimized: false,
+                );
+              } else {
+                mainPane = _buildAccessoryOverlay(
+                  context: railBodyContext,
+                  navTheme: navTheme,
+                  isCupertino: isCupertino,
+                  disableAnimations: disableAnimations,
+                  isExpanded: isExpanded,
+                  isAccessoryHiddenByScroll: false,
+                  isNavBarHidden: true,
+                  useRail: true,
+                  dockBaseBottom: viewPaddingBottom + navTheme.bottomMargin,
+                  viewInsetsBottom: viewInsetsBottom,
+                  topSafePadding: railTopPad,
+                  horizontalMargin: 16.0,
+                  maxWidth: widget.bottomAccessoryMaxWidth,
+                  scaffoldBuilder: (_, _, _) => _buildScopedBody(
+                    isUsingRail: true,
+                    isMinimized: false,
+                  ),
+                );
+              }
               return Row(
                 children: <Widget>[
                   Padding(
@@ -392,82 +885,148 @@ class _AdaptiveMorphNavScaffoldState extends State<AdaptiveMorphNavScaffold> {
                     ),
                   ),
                   const VerticalDivider(thickness: 1, width: 1),
-                  Expanded(
-                    child: _buildScopedBody(
-                      isUsingRail: true,
-                      isMinimized: false,
-                    ),
-                  ),
+                  Expanded(child: mainPane),
                 ],
               );
             },
           ),
         ),
       );
+      if (!hasAccessory) {
+        return railScaffold;
+      }
+      return _wrapDismissHandlers(
+        active: isExpanded,
+        child: railScaffold,
+      );
     }
 
     final effectiveScrollBehavior =
         widget.scrollBehavior ?? navTheme.scrollBehavior;
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final isMinimized =
         effectiveScrollBehavior != MorphNavScrollBehavior.none &&
             _scrollTracker.isCollapsed;
+    final isNavBarHidden =
+        effectiveScrollBehavior == MorphNavScrollBehavior.hide && isMinimized;
 
-    final scopedBody = _buildScopedBody(
-      isUsingRail: false,
-      isMinimized: isMinimized,
-      isBottomChromeHidden:
-          effectiveScrollBehavior == MorphNavScrollBehavior.hide && isMinimized,
-    );
-    final body = effectiveScrollBehavior == MorphNavScrollBehavior.none
-        ? scopedBody
-        : NotificationListener<ScrollNotification>(
-            onNotification: (n) =>
-                _handleScrollNotification(n, effectiveScrollBehavior),
-            child: scopedBody,
-          );
+    Widget buildNarrowScaffold() {
+      final scopedBody = _buildScopedBody(
+        isUsingRail: false,
+        isMinimized: isMinimized,
+        isBottomChromeHidden: isNavBarHidden,
+      );
+      final body = effectiveScrollBehavior == MorphNavScrollBehavior.none
+          ? scopedBody
+          : NotificationListener<ScrollNotification>(
+              onNotification: (n) =>
+                  _handleScrollNotification(n, effectiveScrollBehavior),
+              child: scopedBody,
+            );
 
-    final navBar = MorphFloatingNavBar(
-      destinations: widget.destinations,
-      selectedIndex: index,
-      onDestinationSelected: widget.onDestinationSelected,
-      onDestinationReselected: widget.onDestinationReselected,
-      action: widget.action,
-      style: widget.style,
-      enableHaptics: widget.enableHaptics,
-      showBottomScrim: widget.showBottomScrim,
-      compact: effectiveScrollBehavior == MorphNavScrollBehavior.compact &&
-          isMinimized,
-    );
+      final navBar = MorphFloatingNavBar(
+        destinations: widget.destinations,
+        selectedIndex: index,
+        onDestinationSelected: widget.onDestinationSelected,
+        onDestinationReselected: widget.onDestinationReselected,
+        action: widget.action,
+        style: widget.style,
+        enableHaptics: widget.enableHaptics,
+        showBottomScrim: widget.showBottomScrim,
+        compact: effectiveScrollBehavior == MorphNavScrollBehavior.compact &&
+            isMinimized,
+      );
 
-    final bottomBar = effectiveScrollBehavior == MorphNavScrollBehavior.hide
-        ? IgnorePointer(
-            ignoring: isMinimized,
-            child: AnimatedSlide(
-              offset: isMinimized ? const Offset(0, 1.25) : Offset.zero,
-              duration: disableAnimations
-                  ? Duration.zero
-                  : const Duration(milliseconds: 240),
-              curve: Curves.easeOutCubic,
-              child: AnimatedOpacity(
-                opacity: isMinimized ? 0.0 : 1.0,
+      final bottomBar = effectiveScrollBehavior == MorphNavScrollBehavior.hide
+          ? IgnorePointer(
+              ignoring: isMinimized,
+              child: AnimatedSlide(
+                offset: isMinimized ? const Offset(0, 1.25) : Offset.zero,
                 duration: disableAnimations
                     ? Duration.zero
-                    : const Duration(milliseconds: 180),
-                curve: Curves.easeOut,
-                child: navBar,
+                    : const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                child: AnimatedOpacity(
+                  opacity: isMinimized ? 0.0 : 1.0,
+                  duration: disableAnimations
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  curve: Curves.easeOut,
+                  child: navBar,
+                ),
               ),
-            ),
-          )
-        : navBar;
+            )
+          : navBar;
 
-    return Scaffold(
-      appBar: widget.appBar,
-      backgroundColor: widget.backgroundColor,
-      extendBodyBehindAppBar: widget.extendBodyBehindAppBar,
-      extendBody: true,
-      body: body,
-      bottomNavigationBar: bottomBar,
+      return Scaffold(
+        appBar: widget.appBar,
+        backgroundColor: widget.backgroundColor,
+        extendBodyBehindAppBar: widget.extendBodyBehindAppBar,
+        resizeToAvoidBottomInset: hasAccessory ? false : null,
+        extendBody: true,
+        body: body,
+        bottomNavigationBar: bottomBar,
+      );
+    }
+
+    if (!hasAccessory) {
+      return buildNarrowScaffold();
+    }
+
+    final isAccessoryHiddenByScroll = !isExpanded &&
+        viewInsetsBottom <= 0 &&
+        widget.hideAccessoryOnScroll &&
+        isMinimized;
+    final activeBarHeight =
+        effectiveScrollBehavior == MorphNavScrollBehavior.compact && isMinimized
+            ? navTheme.compactBarHeight
+            : navTheme.barHeight;
+    final activeActionSize =
+        effectiveScrollBehavior == MorphNavScrollBehavior.compact && isMinimized
+            ? navTheme.compactActionButtonSize
+            : navTheme.actionButtonSize;
+    final double targetDockBaseBottom;
+    if (isNavBarHidden) {
+      targetDockBaseBottom = viewPaddingBottom + navTheme.bottomMargin;
+    } else {
+      final dockRowHeight = widget.action != null
+          ? math.max(activeBarHeight, activeActionSize)
+          : activeBarHeight;
+      targetDockBaseBottom = viewPaddingBottom +
+          navTheme.bottomMargin +
+          dockRowHeight +
+          widget.bottomAccessoryGap;
+    }
+    final topSafePadding = widget.appBar != null
+        ? mq.viewPadding.top + widget.appBar!.preferredSize.height
+        : mq.viewPadding.top;
+
+    return _wrapDismissHandlers(
+      active: isExpanded,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: targetDockBaseBottom),
+        duration: disableAnimations
+            ? Duration.zero
+            : const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        builder: (overlayContext, dockBaseBottom, _) {
+          return _buildAccessoryOverlay(
+            context: overlayContext,
+            navTheme: navTheme,
+            isCupertino: isCupertino,
+            disableAnimations: disableAnimations,
+            isExpanded: isExpanded,
+            isAccessoryHiddenByScroll: isAccessoryHiddenByScroll,
+            isNavBarHidden: isNavBarHidden,
+            useRail: false,
+            dockBaseBottom: dockBaseBottom,
+            viewInsetsBottom: viewInsetsBottom,
+            topSafePadding: topSafePadding,
+            horizontalMargin: navTheme.horizontalMargin,
+            maxWidth: null,
+            scaffoldBuilder: (_, _, _) => buildNarrowScaffold(),
+          );
+        },
+      ),
     );
   }
 }
