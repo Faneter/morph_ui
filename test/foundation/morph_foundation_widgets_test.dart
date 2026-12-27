@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:morph_ui/morph_ui.dart';
@@ -180,5 +182,51 @@ void main() {
     expect(chromeBottom, mediaBottom);
     expect(chromeBottom, greaterThan(60.0));
     expect(chromeMinimized, isFalse);
+  });
+
+  testWidgets(
+      'MorphGlassSurface.buildFrostedBlurFilter composes vibrancy boost and degrades cleanly at 1.0',
+      (tester) async {
+    final neutral = MorphGlassSurface.buildFrostedBlurFilter(
+      sigma: 12.0,
+      isDark: false,
+      saturation: 1.0,
+    );
+    expect(
+      neutral,
+      ui.ImageFilter.blur(sigmaX: 12.0, sigmaY: 12.0, tileMode: TileMode.clamp),
+    );
+
+    final vibrantLight = MorphGlassSurface.buildFrostedBlurFilter(
+      sigma: 12.0,
+      isDark: false,
+    );
+    expect(vibrantLight, isNot(equals(neutral)));
+
+    final vibrantDark = MorphGlassSurface.buildFrostedBlurFilter(
+      sigma: 12.0,
+      isDark: true,
+    );
+    expect(vibrantDark, isNot(equals(neutral)));
+    expect(vibrantDark, isNot(equals(vibrantLight)));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: MorphThemePresets.buildTheme(
+          seedColor: const Color(0xFF007AFF),
+          brightness: Brightness.light,
+          morphTheme: const MorphThemeData(style: MorphUiStyle.cupertino),
+        ),
+        home: const Scaffold(
+          body: MorphGlassSurface(
+            child: SizedBox(width: 120, height: 48),
+          ),
+        ),
+      ),
+    );
+
+    final filterWidget =
+        tester.widget<BackdropFilter>(find.byType(BackdropFilter));
+    expect(filterWidget.filter, equals(vibrantLight));
   });
 }

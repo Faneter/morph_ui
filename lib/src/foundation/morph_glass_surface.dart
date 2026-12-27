@@ -32,6 +32,7 @@ class MorphGlassSurface extends StatefulWidget {
     this.glassEffect,
     this.isCircle = false,
     this.blurSigma,
+    this.blurSaturation,
     this.shaderRefraction,
     this.shaderBevelWidth,
     this.shaderBlurRadius,
@@ -69,6 +70,43 @@ class MorphGlassSurface extends StatefulWidget {
 
   /// Blur sigma override for [MorphGlassEffect.blur].
   final double? blurSigma;
+
+  /// Optional Rec. 709 luma-preserving saturation boost for
+  /// [MorphGlassEffect.blur]. Defaults to `1.35` in dark mode and `1.45` in
+  /// light mode. Pass `1.0` to disable vibrancy boosting.
+  final double? blurSaturation;
+
+  /// Builds a Cupertino frosted blur [ui.ImageFilter] optionally composed with
+  /// a Rec. 709 luma-preserving saturation boost (iOS vibrancy).
+  static ui.ImageFilter buildFrostedBlurFilter({
+    required double sigma,
+    required bool isDark,
+    double? saturation,
+  }) {
+    final blur = ui.ImageFilter.blur(
+      sigmaX: sigma,
+      sigmaY: sigma,
+      tileMode: TileMode.clamp,
+    );
+    final effectiveSaturation = saturation ?? (isDark ? 1.35 : 1.45);
+    if ((effectiveSaturation - 1.0).abs() <= 0.001) {
+      return blur;
+    }
+    final inv = 1.0 - effectiveSaturation;
+    const lr = 0.2126;
+    const lg = 0.7152;
+    const lb = 0.0722;
+    final matrix = <double>[
+      lr * inv + effectiveSaturation, lg * inv, lb * inv, 0.0, 0.0,
+      lr * inv, lg * inv + effectiveSaturation, lb * inv, 0.0, 0.0,
+      lr * inv, lg * inv, lb * inv + effectiveSaturation, 0.0, 0.0,
+      0.0, 0.0, 0.0, 1.0, 0.0,
+    ];
+    return ui.ImageFilter.compose(
+      outer: ColorFilter.matrix(matrix),
+      inner: blur,
+    );
+  }
 
   /// Optional override for [MorphThemeData.shaderRefraction].
   final double? shaderRefraction;
@@ -206,12 +244,13 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
   Widget _buildBlurFilter({
     required BuildContext context,
     required double sigma,
+    required bool isDark,
     required Widget child,
   }) {
-    final filter = ui.ImageFilter.blur(
-      sigmaX: sigma,
-      sigmaY: sigma,
-      tileMode: TileMode.clamp,
+    final filter = MorphGlassSurface.buildFrostedBlurFilter(
+      sigma: sigma,
+      isDark: isDark,
+      saturation: widget.blurSaturation,
     );
     final hasGroup = widget.useBackdropGroup && BackdropGroup.of(context) != null;
     return hasGroup
@@ -279,12 +318,12 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
                   ])
             : (isDark
                 ? <Color>[
-                    const Color(0xFF2C2C2E).withValues(alpha: 0.56),
-                    const Color(0xFF1C1C1E).withValues(alpha: 0.42),
+                    const Color(0xFF2C2C2E).withValues(alpha: 0.42),
+                    const Color(0xFF1C1C1E).withValues(alpha: 0.28),
                   ]
                 : <Color>[
-                    Colors.white.withValues(alpha: 0.52),
-                    Colors.white.withValues(alpha: 0.38),
+                    Colors.white.withValues(alpha: 0.36),
+                    Colors.white.withValues(alpha: 0.22),
                   ]));
     final borderColor = widget.cupertinoBorderColor ??
         Colors.white.withValues(alpha: isDark ? 0.22 : 0.78);
@@ -409,6 +448,7 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
       filtered = _buildBlurFilter(
         context: context,
         sigma: effectiveSigma,
+        isDark: isDark,
         child: decorated,
       );
     }

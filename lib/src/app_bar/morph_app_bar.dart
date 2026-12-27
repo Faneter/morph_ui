@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
@@ -525,12 +524,12 @@ class _MorphAppBarState extends State<MorphAppBar> {
 
     final gradientColors = isDark
         ? <Color>[
-            cs.surfaceContainerHigh.withValues(alpha: 0.72),
-            cs.surfaceContainerHigh.withValues(alpha: 0.56),
+            cs.surfaceContainerHigh.withValues(alpha: 0.46),
+            cs.surfaceContainerHigh.withValues(alpha: 0.34),
           ]
         : <Color>[
-            Colors.white.withValues(alpha: 0.74),
-            Colors.white.withValues(alpha: 0.58),
+            Colors.white.withValues(alpha: 0.44),
+            Colors.white.withValues(alpha: 0.32),
           ];
     final borderColor =
         Colors.white.withValues(alpha: isDark ? 0.22 : 0.76);
@@ -608,7 +607,7 @@ class _MorphAppBarState extends State<MorphAppBar> {
     } else if (isCupertino) {
       if (useCupertinoBlur) {
         effectiveBg = widget.scrolledUnderBackgroundColor ??
-            cs.surface.withValues(alpha: isDark ? 0.78 : 0.84);
+            cs.surface.withValues(alpha: isDark ? 0.58 : 0.62);
       } else if (effectiveScrolledUnder) {
         effectiveBg = widget.scrolledUnderBackgroundColor ?? cs.surface;
       } else {
@@ -779,8 +778,8 @@ class _MorphAppBarState extends State<MorphAppBar> {
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: <Color>[
-                          scrimBase.withValues(alpha: isDark ? 0.78 : 0.84),
-                          scrimBase.withValues(alpha: isDark ? 0.54 : 0.58),
+                          scrimBase.withValues(alpha: isDark ? 0.44 : 0.48),
+                          scrimBase.withValues(alpha: isDark ? 0.24 : 0.26),
                           scrimBase.withValues(alpha: 0.0),
                         ],
                         stops: const <double>[0.0, 0.64, 1.0],
@@ -817,10 +816,9 @@ class _MorphAppBarState extends State<MorphAppBar> {
 
       if (useCupertinoBlur) {
         final sigma = widget.blurSigma ?? morphTheme.blurSigma;
-        final filter = ImageFilter.blur(
-          sigmaX: sigma,
-          sigmaY: sigma,
-          tileMode: TileMode.clamp,
+        final filter = MorphGlassSurface.buildFrostedBlurFilter(
+          sigma: sigma,
+          isDark: isDark,
         );
         final hasBackdropGroup = BackdropGroup.of(context) != null;
         bar = ClipRect(

@@ -318,8 +318,8 @@ class MorphToast extends StatelessWidget {
         useBackdropGroup: false,
         borderRadius: BorderRadius.circular(20),
         cupertinoGradientColors: isDark
-            ? const <Color>[Color(0xD81C1C1E), Color(0xC21C1C1E)]
-            : const <Color>[Color(0xEBFFFFFF), Color(0xD6F8F9FA)],
+            ? const <Color>[Color(0xAD1C1C1E), Color(0x941C1C1E)]
+            : const <Color>[Color(0xBAFFFFFF), Color(0xA3F8F9FA)],
         cupertinoBorderColor:
             Colors.white.withValues(alpha: isDark ? 0.24 : 0.78),
         cupertinoShadows: <BoxShadow>[

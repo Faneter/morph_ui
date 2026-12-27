@@ -625,7 +625,7 @@ class _AdaptiveMorphNavScaffoldState extends State<AdaptiveMorphNavScaffold>
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final defaultBarrier =
-        Colors.black.withValues(alpha: isDark ? 0.36 : 0.18);
+        Colors.black.withValues(alpha: isDark ? 0.28 : 0.12);
     final barrierColor = widget.bottomAccessoryBarrierColor ?? defaultBarrier;
     final dismissLabel = MaterialLocalizations.of(context).modalBarrierDismissLabel;
 

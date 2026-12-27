@@ -102,7 +102,8 @@ void main() {
     final blurSurface =
         tester.widget<MorphGlassSurface>(find.byType(MorphGlassSurface));
     expect(blurSurface.glassEffect, MorphGlassEffect.blur);
-    expect(blurSurface.blurSigma, 20.0);
+    expect(blurSurface.blurSigma, 14.0);
+    expect(blurSurface.cupertinoGradientColors?.first.a, lessThanOrEqualTo(0.65));
     expect(find.byType(BackdropFilter), findsOneWidget);
 
     await tester.pumpWidget(

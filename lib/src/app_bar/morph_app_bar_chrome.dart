@@ -140,12 +140,12 @@ Widget buildMorphAppBarGlassSurface({
   } else {
     gradientColors = isDark
         ? <Color>[
-            const Color(0xFF2C2C2E).withValues(alpha: 0.50),
-            const Color(0xFF1C1C1E).withValues(alpha: 0.34),
+            const Color(0xFF2C2C2E).withValues(alpha: 0.40),
+            const Color(0xFF1C1C1E).withValues(alpha: 0.26),
           ]
         : <Color>[
-            Colors.white.withValues(alpha: 0.45),
-            Colors.white.withValues(alpha: 0.26),
+            Colors.white.withValues(alpha: 0.34),
+            Colors.white.withValues(alpha: 0.20),
           ];
   }
 

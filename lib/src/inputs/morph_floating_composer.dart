@@ -264,12 +264,12 @@ class _MorphFloatingComposerState extends State<MorphFloatingComposer> {
     } else {
       cupertinoGradientColors = isDark
           ? <Color>[
-              const Color(0xFF2C2C2E).withValues(alpha: 0.72),
-              const Color(0xFF1C1C1E).withValues(alpha: 0.58),
+              const Color(0xFF2C2C2E).withValues(alpha: 0.50),
+              const Color(0xFF1C1C1E).withValues(alpha: 0.36),
             ]
           : <Color>[
-              Colors.white.withValues(alpha: 0.68),
-              Colors.white.withValues(alpha: 0.54),
+              Colors.white.withValues(alpha: 0.46),
+              Colors.white.withValues(alpha: 0.34),
             ];
     }
 

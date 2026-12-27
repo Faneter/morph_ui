@@ -345,13 +345,11 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
                       colors: <Color>[
                         bg.withValues(alpha: 0.0),
                         bg.withValues(
-                          alpha: isCupertino
-                              ? (usingLiquidShader ? 0.10 : 0.18)
-                              : 0.70,
+                          alpha: isCupertino ? 0.10 : 0.70,
                         ),
                         bg.withValues(
                           alpha: isCupertino
-                              ? (usingLiquidShader ? 0.24 : 0.36)
+                              ? (usingLiquidShader ? 0.24 : 0.22)
                               : 0.90,
                         ),
                       ],

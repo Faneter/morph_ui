@@ -46,7 +46,7 @@ abstract final class MorphThemeDefaults {
   static const MorphGlassEffect glassEffect = MorphGlassEffect.blur;
   static const MorphAppBarVariant appBarVariant = MorphAppBarVariant.floating;
   static const bool useSuperellipse = true;
-  static const double blurSigma = 15.0;
+  static const double blurSigma = 12.0;
   static const double shaderRefraction = 8.5;
   static const double shaderBevelWidth = 14.0;
   static const double shaderBlurRadius = 3.0;

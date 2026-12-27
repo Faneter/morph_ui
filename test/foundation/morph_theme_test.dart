@@ -30,7 +30,7 @@ void main() {
     expect(material.glassEffect, MorphGlassEffect.blur);
     expect(material.appBarVariant, MorphAppBarVariant.floating);
     expect(material.useSuperellipse, isTrue);
-    expect(material.blurSigma, 15.0);
+    expect(material.blurSigma, 12.0);
     expect(material.shaderRefraction, 8.5);
     expect(material.shaderBevelWidth, 14.0);
     expect(material.shaderBlurRadius, 3.0);

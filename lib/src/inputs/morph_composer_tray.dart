@@ -111,9 +111,10 @@ class MorphComposerTray extends StatelessWidget {
   final MorphUiStyle? style;
 
   /// Optional glass effect used when [useGlass] is `true`.
-  /// Defaults to [MorphGlassEffect.blur] (heavy frosted blur, `blurSigma ?? 20.0`)
-  /// rather than inheriting [MorphThemeData.glassEffect] so dense text stays
-  /// legible unless [MorphGlassEffect.shader] is explicitly requested.
+  /// Defaults to [MorphGlassEffect.blur] (frosted blur, `blurSigma ?? 14.0`,
+  /// with vibrancy boost) rather than inheriting [MorphThemeData.glassEffect]
+  /// so dense text stays legible unless [MorphGlassEffect.shader] is explicitly
+  /// requested.
   final MorphGlassEffect? glassEffect;
 
   /// Optional blur sigma overriding [MorphThemeData.blurSigma].
@@ -318,19 +319,19 @@ class MorphComposerTray extends StatelessWidget {
       } else {
         gradientColors = isDark
             ? <Color>[
-                const Color(0xFF2C2C2E).withValues(alpha: 0.86),
-                const Color(0xFF1C1C1E).withValues(alpha: 0.74),
+                const Color(0xFF2C2C2E).withValues(alpha: 0.64),
+                const Color(0xFF1C1C1E).withValues(alpha: 0.52),
               ]
             : <Color>[
-                Colors.white.withValues(alpha: 0.86),
-                Colors.white.withValues(alpha: 0.76),
+                Colors.white.withValues(alpha: 0.62),
+                Colors.white.withValues(alpha: 0.50),
               ];
       }
 
       return MorphGlassSurface(
         style: style,
         glassEffect: effectiveEffect,
-        blurSigma: blurSigma ?? 20.0,
+        blurSigma: blurSigma ?? 14.0,
         useSuperellipse: effectiveUseSuperellipse,
         useBackdropGroup: useBackdropGroup,
         borderRadius: effectiveRadius,

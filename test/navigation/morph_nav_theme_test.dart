@@ -7,7 +7,7 @@ void main() {
     const data = MorphNavThemeData();
     expect(data.style, MorphUiStyle.material);
     expect(data.glassEffect, MorphGlassEffect.blur);
-    expect(data.blurSigma, 15.0);
+    expect(data.blurSigma, 12.0);
     expect(data.shaderRefraction, 8.5);
     expect(data.shaderBevelWidth, 14.0);
     expect(data.shaderBlurRadius, 3.0);
