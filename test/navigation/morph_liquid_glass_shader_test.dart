@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:morph_ui/morph_ui.dart';
@@ -234,5 +236,91 @@ void main() {
       );
       expect(glassPaints, findsAtLeastNWidgets(2));
     }
+  });
+
+  testWidgets(
+      'shader widgetRect tracks keyboard lift and dismissal at paint time without rebuilding const composer',
+      (tester) async {
+    const dpr = 2.0;
+    tester.view.physicalSize = const Size(390 * dpr, 800 * dpr);
+    tester.view.devicePixelRatio = dpr;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.view.resetViewInsets();
+      MorphLiquidGlassShader.debugReset();
+    });
+
+    await tester.runAsync(() => MorphLiquidGlassShader.prewarm());
+    MorphLiquidGlassShader.debugIsSupportedOverride = true;
+    MorphLiquidGlassShader.debugFilterBuilderOverride =
+        (_) => ui.ImageFilter.blur(sigmaX: 1.0, sigmaY: 1.0);
+
+    final recordedRects = <Rect>[];
+    MorphLiquidGlassShader.debugOnConfigureWidgetRect = recordedRects.add;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: MorphThemePresets.buildTheme(
+          seedColor: const Color(0xFF007AFF),
+          brightness: Brightness.light,
+          morphTheme: const MorphThemeData(
+            style: MorphUiStyle.cupertino,
+            glassEffect: MorphGlassEffect.shader,
+            enableHaptics: false,
+          ),
+        ),
+        home: AdaptiveMorphNavScaffold(
+          destinations: _destinations,
+          selectedIndex: 0,
+          onDestinationSelected: (_) {},
+          bottomAccessoryGap: 8.0,
+          bottomAccessory: const MorphFloatingComposer(
+            key: ValueKey<String>('shader_composer'),
+            hintText: 'Formula',
+          ),
+          body: const SizedBox.expand(),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final composerFinder = find.byKey(const ValueKey<String>('shader_composer'));
+    final idleLogicalRect = tester.getRect(composerFinder);
+    final idlePhysicalRect = Rect.fromLTWH(
+      idleLogicalRect.left * dpr,
+      idleLogicalRect.top * dpr,
+      idleLogicalRect.width * dpr,
+      idleLogicalRect.height * dpr,
+    );
+    expect(
+      recordedRects.any((r) => (r.top - idlePhysicalRect.top).abs() < 1.0),
+      isTrue,
+    );
+
+    // Open keyboard (300 logical px): composer lifts without rebuilding.
+    recordedRects.clear();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300 * dpr);
+    await tester.pumpAndSettle();
+
+    final kbLogicalRect = tester.getRect(composerFinder);
+    expect(kbLogicalRect.top, lessThan(idleLogicalRect.top - 200));
+    final kbPhysicalTop = kbLogicalRect.top * dpr;
+    expect(
+      recordedRects.any((r) => (r.top - kbPhysicalTop).abs() < 1.0),
+      isTrue,
+    );
+
+    // Dismiss keyboard: composer drops back down without rebuilding and u_rect updates.
+    recordedRects.clear();
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+
+    final restoredLogicalRect = tester.getRect(composerFinder);
+    expect(restoredLogicalRect.top, closeTo(idleLogicalRect.top, 1.0));
+    expect(
+      recordedRects.any((r) => (r.top - idlePhysicalRect.top).abs() < 1.0),
+      isTrue,
+    );
   });
 }

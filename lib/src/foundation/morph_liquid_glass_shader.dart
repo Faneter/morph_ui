@@ -1,6 +1,29 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart'
+    show ImageFilterConfig, ImageFilterContext;
 import 'package:material_ui/material_ui.dart';
+
+/// Lightweight inherited signal allowing layout containers (such as
+/// `AdaptiveMorphNavScaffold`) to invalidate paint-time liquid-glass shader
+/// rects through ancestor [RepaintBoundary] / [AnimatedOpacity] layers whenever
+/// the container repositions a child without rebuilding it.
+class MorphGlassPositionScope extends InheritedWidget {
+  const MorphGlassPositionScope({
+    super.key,
+    required this.positionToken,
+    required super.child,
+  });
+
+  /// Changing numeric token representing the container's vertical/layout anchor.
+  final double positionToken;
+
+  @override
+  bool updateShouldNotify(covariant MorphGlassPositionScope oldWidget) {
+    return oldWidget.positionToken != positionToken;
+  }
+}
 
 /// Lazy loader and uniform helper for `morph_ui`'s lightweight optical
 /// refraction fragment shader (`lib/shaders/liquid_glass.frag`).
@@ -24,6 +47,11 @@ class MorphLiquidGlassShader {
   @visibleForTesting
   static ui.ImageFilter Function(ui.FragmentShader shader)?
       debugFilterBuilderOverride;
+
+  /// Optional test hook invoked whenever [configureShader] writes a physical
+  /// pixel widget bounding rectangle into uniform slots `11..14`.
+  @visibleForTesting
+  static void Function(Rect physicalRect)? debugOnConfigureWidgetRect;
 
   static final _ShaderReadyNotifier _notifier = _ShaderReadyNotifier();
   static ui.FragmentProgram? _program;
@@ -109,6 +137,64 @@ class MorphLiquidGlassShader {
       ..setFloat(14, widgetRect.height)
       ..setFloat(15, saturation.clamp(0.0, 2.0))
       ..setFloat(16, magnification.clamp(0.0, 0.25));
+    debugOnConfigureWidgetRect?.call(widgetRect);
+  }
+
+  /// Creates an [ImageFilterConfig] that resolves [targetKey]'s exact global
+  /// physical-pixel bounds at **paint time** inside `RenderBackdropFilter.paint`.
+  ///
+  /// Eliminates stale `u_rect` coordinates when an ancestor repositions a
+  /// glass surface during layout or keyboard animations without rebuilding it.
+  /// Passing [viewInsets], [viewportSize], and [positionToken] ensures
+  /// `RenderBackdropFilter.filterConfig` invalidates even through ancestor
+  /// [RepaintBoundary] / [AnimatedOpacity] layers.
+  static double positionTokenOf(BuildContext context) {
+    return context
+            .dependOnInheritedWidgetOfExactType<MorphGlassPositionScope>()
+            ?.positionToken ??
+        0.0;
+  }
+
+  static ImageFilterConfig buildFilterConfig({
+    required ui.FragmentShader shader,
+    required GlobalKey targetKey,
+    required double devicePixelRatio,
+    required bool isCircle,
+    required double borderRadiusLogical,
+    required double refraction,
+    required double dispersion,
+    required double rimIntensity,
+    required bool isRtl,
+    required bool isDark,
+    required bool useSuperellipse,
+    double blurRadius = 6.0,
+    double bevelWidth = 28.0,
+    double saturation = 1.24,
+    double magnification = 0.0,
+    EdgeInsets viewInsets = EdgeInsets.zero,
+    Size viewportSize = Size.zero,
+    double positionToken = 0.0,
+  }) {
+    return _MorphLiquidGlassFilterConfig(
+      shader: shader,
+      targetKey: targetKey,
+      devicePixelRatio: devicePixelRatio,
+      isCircle: isCircle,
+      borderRadiusLogical: borderRadiusLogical,
+      refraction: refraction,
+      dispersion: dispersion,
+      rimIntensity: rimIntensity,
+      isRtl: isRtl,
+      isDark: isDark,
+      useSuperellipse: useSuperellipse,
+      blurRadius: blurRadius,
+      bevelWidth: bevelWidth,
+      saturation: saturation,
+      magnification: magnification,
+      viewInsets: viewInsets,
+      viewportSize: viewportSize,
+      positionToken: positionToken,
+    );
   }
 
   /// Creates the single-pass liquid glass [ui.ImageFilter] without wrapping it
@@ -142,10 +228,153 @@ class MorphLiquidGlassShader {
   static void debugReset() {
     debugIsSupportedOverride = null;
     debugFilterBuilderOverride = null;
+    debugOnConfigureWidgetRect = null;
     _program = null;
     _pending = null;
     _loadFailed = false;
   }
+}
+
+class _MorphLiquidGlassFilterConfig implements ImageFilterConfig {
+  const _MorphLiquidGlassFilterConfig({
+    required this.shader,
+    required this.targetKey,
+    required this.devicePixelRatio,
+    required this.isCircle,
+    required this.borderRadiusLogical,
+    required this.refraction,
+    required this.dispersion,
+    required this.rimIntensity,
+    required this.isRtl,
+    required this.isDark,
+    required this.useSuperellipse,
+    required this.blurRadius,
+    required this.bevelWidth,
+    required this.saturation,
+    required this.magnification,
+    required this.viewInsets,
+    required this.viewportSize,
+    required this.positionToken,
+  });
+
+  final ui.FragmentShader shader;
+  final GlobalKey targetKey;
+  final double devicePixelRatio;
+  final bool isCircle;
+  final double borderRadiusLogical;
+  final double refraction;
+  final double dispersion;
+  final double rimIntensity;
+  final bool isRtl;
+  final bool isDark;
+  final bool useSuperellipse;
+  final double blurRadius;
+  final double bevelWidth;
+  final double saturation;
+  final double magnification;
+  final EdgeInsets viewInsets;
+  final Size viewportSize;
+  final double positionToken;
+
+  @override
+  ui.ImageFilter? get filter => null;
+
+  @override
+  String get debugShortDescription => 'morphLiquidGlassShader';
+
+  @override
+  ui.ImageFilter resolve(ImageFilterContext context) {
+    final ro = targetKey.currentContext?.findRenderObject();
+    final Rect logicalRect;
+    if (ro is RenderBox && ro.hasSize && ro.attached) {
+      logicalRect = MatrixUtils.transformRect(
+        ro.getTransformTo(null),
+        Offset.zero & ro.size,
+      );
+    } else {
+      logicalRect = context.bounds;
+    }
+
+    final physicalRect = Rect.fromLTWH(
+      logicalRect.left * devicePixelRatio,
+      logicalRect.top * devicePixelRatio,
+      logicalRect.width * devicePixelRatio,
+      logicalRect.height * devicePixelRatio,
+    );
+
+    final double cornerRatio;
+    if (isCircle) {
+      cornerRatio = 0.5;
+    } else {
+      final minSide = math.min(context.bounds.width, context.bounds.height);
+      cornerRatio = minSide > 0
+          ? (borderRadiusLogical / minSide).clamp(0.0, 0.5)
+          : 0.5;
+    }
+
+    MorphLiquidGlassShader.configureShader(
+      shader,
+      cornerRatio: cornerRatio,
+      refraction: refraction,
+      dispersion: dispersion,
+      rimIntensity: rimIntensity,
+      isRtl: isRtl,
+      isDark: isDark,
+      useSuperellipse: useSuperellipse,
+      blurRadius: blurRadius,
+      bevelWidth: bevelWidth,
+      widgetRect: physicalRect,
+      saturation: saturation,
+      magnification: magnification,
+    );
+    return MorphLiquidGlassShader.buildFilter(shader: shader);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is _MorphLiquidGlassFilterConfig &&
+        other.shader == shader &&
+        other.targetKey == targetKey &&
+        other.devicePixelRatio == devicePixelRatio &&
+        other.isCircle == isCircle &&
+        other.borderRadiusLogical == borderRadiusLogical &&
+        other.refraction == refraction &&
+        other.dispersion == dispersion &&
+        other.rimIntensity == rimIntensity &&
+        other.isRtl == isRtl &&
+        other.isDark == isDark &&
+        other.useSuperellipse == useSuperellipse &&
+        other.blurRadius == blurRadius &&
+        other.bevelWidth == bevelWidth &&
+        other.saturation == saturation &&
+        other.magnification == magnification &&
+        other.viewInsets == viewInsets &&
+        other.viewportSize == viewportSize &&
+        other.positionToken == positionToken;
+  }
+
+  @override
+  int get hashCode => Object.hashAll(<Object?>[
+        shader,
+        targetKey,
+        devicePixelRatio,
+        isCircle,
+        borderRadiusLogical,
+        refraction,
+        dispersion,
+        rimIntensity,
+        isRtl,
+        isDark,
+        useSuperellipse,
+        blurRadius,
+        bevelWidth,
+        saturation,
+        magnification,
+        viewInsets,
+        viewportSize,
+        positionToken,
+      ]);
 }
 
 class _ShaderReadyNotifier extends ChangeNotifier {

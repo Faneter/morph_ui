@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -177,27 +176,6 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
   final GlobalKey _surfaceKey = GlobalKey(debugLabel: 'MorphGlassSurface');
   ui.FragmentShader? _shader;
   bool _listeningToShader = false;
-  bool _rectUpdateScheduled = false;
-  Rect _globalLogicalRect = Rect.zero;
-
-  void _scheduleRectMeasure() {
-    if (_rectUpdateScheduled) return;
-    _rectUpdateScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _rectUpdateScheduled = false;
-      if (!mounted) return;
-      final ro = _surfaceKey.currentContext?.findRenderObject();
-      if (ro is! RenderBox || !ro.hasSize) return;
-      final origin = ro.localToGlobal(Offset.zero);
-      final next = origin & ro.size;
-      if ((next.left - _globalLogicalRect.left).abs() > 0.5 ||
-          (next.top - _globalLogicalRect.top).abs() > 0.5 ||
-          (next.width - _globalLogicalRect.width).abs() > 0.5 ||
-          (next.height - _globalLogicalRect.height).abs() > 0.5) {
-        setState(() => _globalLogicalRect = next);
-      }
-    });
-  }
 
   void _syncShaderLifecycle({
     required bool wantsShader,
@@ -382,8 +360,10 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
 
     final Widget filtered;
     if (canUseShader) {
-      _scheduleRectMeasure();
       final dpr = MediaQuery.devicePixelRatioOf(context);
+      final viewInsets = MediaQuery.viewInsetsOf(context);
+      final viewportSize = MediaQuery.sizeOf(context);
+      final positionToken = MorphLiquidGlassShader.positionTokenOf(context);
       final refractionPx =
           (widget.shaderRefraction ?? morphTheme.shaderRefraction) * dpr;
       final bevelPx =
@@ -397,52 +377,34 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
       final rimIntensity = widget.suppressShaderRim
           ? 0.0
           : (widget.shaderRimIntensity ?? morphTheme.shaderRimIntensity);
-      final physicalRect = Rect.fromLTWH(
-        _globalLogicalRect.left * dpr,
-        _globalLogicalRect.top * dpr,
-        _globalLogicalRect.width * dpr,
-        _globalLogicalRect.height * dpr,
-      );
       final shader =
           _shader ??= MorphLiquidGlassShader.program!.fragmentShader();
 
-      filtered = LayoutBuilder(
-        builder: (context, constraints) {
-          final double cornerRatio;
-          if (widget.isCircle) {
-            cornerRatio = 0.5;
-          } else {
-            final minSide = math.min(
-              constraints.maxWidth.isFinite ? constraints.maxWidth : 60.0,
-              constraints.maxHeight.isFinite ? constraints.maxHeight : 60.0,
-            );
-            cornerRatio = minSide > 0
-                ? (effectiveRadius.topLeft.x / minSide).clamp(0.0, 0.5)
-                : 0.5;
-          }
-          MorphLiquidGlassShader.configureShader(
-            shader,
-            cornerRatio: cornerRatio,
-            refraction: refractionPx,
-            dispersion: dispersionPx,
-            rimIntensity: rimIntensity,
-            isRtl: isRtl,
-            isDark: isDark,
-            useSuperellipse: effectiveUseSuperellipse,
-            blurRadius: blurPx,
-            bevelWidth: bevelPx,
-            widgetRect: physicalRect,
-            saturation: saturation,
-            magnification: widget.shaderMagnification,
-          );
-          final filter = MorphLiquidGlassShader.buildFilter(shader: shader);
-          // Standalone BackdropFilter (not grouped) so pill and circular orb
-          // each receive their own exact physical-pixel bounds and SDF aspect.
-          return BackdropFilter(
-            filter: filter,
-            child: decorated,
-          );
-        },
+      // Standalone BackdropFilter (not grouped) whose filterConfig resolves
+      // _surfaceKey's exact global physical-pixel rect at paint time.
+      filtered = BackdropFilter(
+        key: _surfaceKey,
+        filterConfig: MorphLiquidGlassShader.buildFilterConfig(
+          shader: shader,
+          targetKey: _surfaceKey,
+          devicePixelRatio: dpr,
+          isCircle: widget.isCircle,
+          borderRadiusLogical: effectiveRadius.topLeft.x,
+          refraction: refractionPx,
+          dispersion: dispersionPx,
+          rimIntensity: rimIntensity,
+          isRtl: isRtl,
+          isDark: isDark,
+          useSuperellipse: effectiveUseSuperellipse,
+          blurRadius: blurPx,
+          bevelWidth: bevelPx,
+          saturation: saturation,
+          magnification: widget.shaderMagnification,
+          viewInsets: viewInsets,
+          viewportSize: viewportSize,
+          positionToken: positionToken,
+        ),
+        child: decorated,
       );
     } else {
       filtered = _buildBlurFilter(
@@ -460,7 +422,6 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
             : ClipRRect(borderRadius: effectiveRadius, child: filtered));
 
     return CustomPaint(
-      key: _surfaceKey,
       painter: MorphHollowShadowPainter(
         shadows: shadows,
         isCircle: widget.isCircle,

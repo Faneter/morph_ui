@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../foundation/morph_action_orb.dart';
 import '../foundation/morph_chrome_insets_scope.dart';
+import '../foundation/morph_liquid_glass_shader.dart';
 import '../foundation/morph_scroll_direction_tracker.dart';
 import '../foundation/morph_theme.dart';
 import 'morph_floating_nav_bar.dart';
@@ -735,7 +736,10 @@ class _AdaptiveMorphNavScaffoldState extends State<AdaptiveMorphNavScaffold>
         ),
         LayoutId(
           id: _MorphAccessorySlot.accessory,
-          child: accessoryWidget,
+          child: MorphGlassPositionScope(
+            positionToken: dockBaseBottom,
+            child: accessoryWidget,
+          ),
         ),
         if (trayChild != null)
           LayoutId(

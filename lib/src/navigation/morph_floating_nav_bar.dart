@@ -99,14 +99,12 @@ class MorphFloatingNavBar extends StatefulWidget {
 class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     with TickerProviderStateMixin {
   final BackdropKey _backdropKey = BackdropKey();
-  final GlobalKey _dockKey = GlobalKey(debugLabel: 'MorphFloatingNavBarDock');
+  final GlobalKey _dropletBackdropKey =
+      GlobalKey(debugLabel: 'MorphFloatingNavBarDroplet');
   late final MorphSlidingPillController _controller;
 
   // On-demand sibling-layer refractive droplet shader (Route B).
   ui.FragmentShader? _dropletShader;
-  Offset _dockGlobalOrigin = Offset.zero;
-  Size _dockSize = Size.zero;
-  bool _dockMeasureScheduled = false;
 
   int? _previewIndex;
   bool _listeningToShader = false;
@@ -174,28 +172,6 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
   void _onShaderReady() {
     if (!mounted) return;
     setState(() {});
-  }
-
-  void _scheduleDockMeasure() {
-    if (_dockMeasureScheduled) return;
-    _dockMeasureScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _dockMeasureScheduled = false;
-      if (!mounted) return;
-      final ro = _dockKey.currentContext?.findRenderObject();
-      if (ro is! RenderBox || !ro.hasSize) return;
-      final origin = ro.localToGlobal(Offset.zero);
-      final size = ro.size;
-      if ((origin.dx - _dockGlobalOrigin.dx).abs() > 0.5 ||
-          (origin.dy - _dockGlobalOrigin.dy).abs() > 0.5 ||
-          (size.width - _dockSize.width).abs() > 0.5 ||
-          (size.height - _dockSize.height).abs() > 0.5) {
-        setState(() {
-          _dockGlobalOrigin = origin;
-          _dockSize = size;
-        });
-      }
-    });
   }
 
   @override
@@ -486,22 +462,14 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
     final textDirection = isRtl ? TextDirection.rtl : TextDirection.ltr;
     final radius = BorderRadius.circular(geo.height * 0.5);
 
-    final logicalLeft = isRtl
-        ? _dockGlobalOrigin.dx + _dockSize.width - (leftFromStart + geo.width)
-        : _dockGlobalOrigin.dx + leftFromStart;
-    final logicalTop = _dockGlobalOrigin.dy + top;
-    final physicalRect = Rect.fromLTWH(
-      logicalLeft * dpr,
-      logicalTop * dpr,
-      geo.width * dpr,
-      geo.height * dpr,
-    );
-
     final shader =
         _dropletShader ??= MorphLiquidGlassShader.program!.fragmentShader();
-    MorphLiquidGlassShader.configureShader(
-      shader,
-      cornerRatio: 0.5,
+    final filterConfig = MorphLiquidGlassShader.buildFilterConfig(
+      shader: shader,
+      targetKey: _dropletBackdropKey,
+      devicePixelRatio: dpr,
+      isCircle: true,
+      borderRadiusLogical: geo.height * 0.5,
       refraction: 7.6 * dpr * e,
       dispersion: 0.7 * dpr * e,
       rimIntensity: 0.55 * e,
@@ -510,17 +478,15 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
       useSuperellipse: navTheme.useSuperellipse,
       blurRadius: 0.0,
       bevelWidth: 13.0 * dpr,
-      widgetRect: physicalRect,
       saturation: lerpDouble(1.0, navTheme.shaderSaturation, e)!,
       magnification: 0.098 * e,
     );
-
-    final filter = MorphLiquidGlassShader.buildFilter(shader: shader);
     final fillColor = (isDark ? const Color(0xFFDCEBFF) : Colors.white)
         .withValues(alpha: (isDark ? 0.05 : 0.08) * e);
 
     final filtered = BackdropFilter(
-      filter: filter,
+      key: _dropletBackdropKey,
+      filterConfig: filterConfig,
       child: CustomPaint(
         foregroundPainter: MorphGlassRimPainter(
           isCircle: false,
@@ -695,14 +661,9 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
       );
     }
 
-    if (routeBEnabled) {
-      _scheduleDockMeasure();
-    }
-
     // Decoupled 3-layer Cupertino dock so the lifted droplet overflows freely
     // above/below the 60dp capsule without being clipped by MorphGlassSurface.
     return Stack(
-      key: _dockKey,
       clipBehavior: Clip.none,
       children: <Widget>[
         // Layer 1: Dock glass surface (strictly clipped to its capsule).
@@ -843,8 +804,7 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
               final count = widget.destinations.length;
               if (_controller.lift <= 0.01 ||
                   count == 0 ||
-                  _lastInnerWidth <= 0 ||
-                  _dockSize.width <= 0) {
+                  _lastInnerWidth <= 0) {
                 return const SizedBox.shrink();
               }
               final itemWidth = _lastInnerWidth / count;
