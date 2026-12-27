@@ -30,12 +30,20 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
   MorphNavScrollBehavior _scrollBehavior = MorphNavScrollBehavior.compact;
   bool _useSuperellipse = true;
   bool _rtlPreview = false;
+  bool _showPersistentComposer = true;
+  bool _hideComposerOnScroll = true;
+  bool _composerExpanded = false;
+  DateTime _composerDate = DateTime.now();
   ThemeMode _themeMode = ThemeMode.light;
   int _seedIndex = 0;
   int _selectedIndex = 0;
   _ActionMode _actionMode = _ActionMode.primary;
   bool _actionLoading = false;
   int _badgeCount = 3;
+
+  final TextEditingController _composerCtrl = TextEditingController();
+  final FocusNode _composerFocus = FocusNode();
+  static const Object _composerTapGroup = 'example_composer_group';
 
   final List<ScrollController> _scrollControllers = List<ScrollController>.generate(
     4,
@@ -50,10 +58,187 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
 
   @override
   void dispose() {
+    _composerCtrl.dispose();
+    _composerFocus.dispose();
     for (final c in _scrollControllers) {
       c.dispose();
     }
     super.dispose();
+  }
+
+  void _insertComposerToken(String token) {
+    final text = _composerCtrl.text;
+    final sel = _composerCtrl.selection;
+    final start = sel.isValid && sel.start >= 0 ? sel.start : text.length;
+    final end = sel.isValid && sel.end >= 0 ? sel.end : text.length;
+    final nextText = text.replaceRange(start, end, token);
+    _composerCtrl.value = TextEditingValue(
+      text: nextText,
+      selection: TextSelection.collapsed(offset: start + token.length),
+    );
+    _composerFocus.requestFocus();
+    setState(() => _composerExpanded = true);
+  }
+
+  void _dismissComposer() {
+    _composerFocus.unfocus();
+    setState(() => _composerExpanded = false);
+  }
+
+  void _submitComposer(BuildContext toastContext) {
+    final raw = _composerCtrl.text.trim();
+    if (raw.isEmpty) {
+      _composerFocus.requestFocus();
+      return;
+    }
+    final dateLabel =
+        '${_composerDate.month.toString().padLeft(2, '0')}-${_composerDate.day.toString().padLeft(2, '0')}';
+    _composerCtrl.clear();
+    _composerFocus.unfocus();
+    setState(() {
+      _composerExpanded = false;
+      _composerDate = DateTime.now();
+    });
+    showMorphToast(
+      toastContext,
+      message: 'Added "$raw" ($dateLabel)',
+      tone: MorphToastTone.success,
+    );
+  }
+
+  Future<void> _pickComposerDate(BuildContext pickerContext) async {
+    final picked = await showMorphDatePicker(
+      context: pickerContext,
+      initialDate: _composerDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2035),
+      title: 'Entry Date',
+    );
+    if (picked != null && mounted) {
+      setState(() => _composerDate = picked);
+    }
+  }
+
+  Widget _buildComposerAccessory(BuildContext innerContext) {
+    final cs = Theme.of(innerContext).colorScheme;
+    final hasText = _composerCtrl.text.isNotEmpty;
+    return MorphFloatingComposer(
+      controller: _composerCtrl,
+      focusNode: _composerFocus,
+      tapRegionGroupId: _composerTapGroup,
+      hintText: 'Quick entry: Coffee 15 + Cake 20',
+      semanticLabel: 'Quick formula composer',
+      leading: Text(
+        '>_',
+        style: TextStyle(
+          color: cs.primary,
+          fontWeight: FontWeight.w700,
+          fontFamily: 'monospace',
+          fontSize: 13,
+        ),
+      ),
+      trailing: hasText
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                IconButton(
+                  tooltip: 'Clear',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 28,
+                    height: 28,
+                  ),
+                  icon: Icon(Icons.close_rounded,
+                      size: 17, color: cs.onSurfaceVariant),
+                  onPressed: () {
+                    _composerCtrl.clear();
+                    setState(() {});
+                  },
+                ),
+                IconButton(
+                  tooltip: 'Send',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 28,
+                    height: 28,
+                  ),
+                  icon: Icon(Icons.arrow_upward_rounded,
+                      size: 18, color: cs.primary),
+                  onPressed: () => _submitComposer(innerContext),
+                ),
+              ],
+            )
+          : null,
+      onTap: () => setState(() => _composerExpanded = true),
+      onChanged: (_) => setState(() {}),
+      onSubmitted: (_) => _submitComposer(innerContext),
+    );
+  }
+
+  Widget _buildComposerTray(BuildContext innerContext) {
+    final cs = Theme.of(innerContext).colorScheme;
+    final trimmed = _composerCtrl.text.trim();
+    final dateLabel =
+        '${_composerDate.month.toString().padLeft(2, '0')}-${_composerDate.day.toString().padLeft(2, '0')}';
+
+    return MorphComposerTray(
+      tapRegionGroupId: _composerTapGroup,
+      maxHeightFactor: 0.45,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      footerPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      footer: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: <Widget>[
+            MorphPill(
+              size: MorphPillSize.compact,
+              tone: MorphPillTone.primary,
+              icon: Icons.calendar_today_rounded,
+              label: dateLabel,
+              tabularFigures: true,
+              onTap: () => _pickComposerDate(innerContext),
+            ),
+            const SizedBox(width: 6),
+            for (final token in const <String>[' + ', ' - ', ' * ', ' = ', ' #tag '])
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: MorphPill(
+                  size: MorphPillSize.compact,
+                  tone: MorphPillTone.neutral,
+                  label: token.trim(),
+                  onTap: () => _insertComposerToken(token),
+                ),
+              ),
+          ],
+        ),
+      ),
+      child: trimmed.isEmpty
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  'Live Preview',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: cs.primary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  trimmed,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: cs.onSurface,
+                  ),
+                ),
+              ],
+            ),
+    );
   }
 
   void _scrollToTop(int index) {
@@ -191,14 +376,25 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
       darkTheme: _buildTheme(Brightness.dark),
       home: Directionality(
         textDirection: _rtlPreview ? TextDirection.rtl : TextDirection.ltr,
-        child: AdaptiveMorphNavScaffold(
-          destinations: destinations,
-          selectedIndex: _selectedIndex,
-          onDestinationSelected: (i) => setState(() => _selectedIndex = i),
-          onDestinationReselected: _scrollToTop,
-          action: action,
-          extendBodyBehindAppBar: true,
-          appBar: MorphAppBar(
+        child: Builder(
+          builder: (scaffoldHostContext) => AdaptiveMorphNavScaffold(
+            destinations: destinations,
+            selectedIndex: _selectedIndex,
+            onDestinationSelected: (i) => setState(() => _selectedIndex = i),
+            onDestinationReselected: _scrollToTop,
+            action: action,
+            extendBodyBehindAppBar: true,
+            bottomAccessory: _showPersistentComposer
+                ? _buildComposerAccessory(scaffoldHostContext)
+                : null,
+            bottomAccessoryTray: _showPersistentComposer
+                ? _buildComposerTray(scaffoldHostContext)
+                : null,
+            isBottomAccessoryExpanded:
+                _showPersistentComposer && _composerExpanded,
+            onDismissBottomAccessory: _dismissComposer,
+            hideAccessoryOnScroll: _hideComposerOnScroll,
+            appBar: MorphAppBar(
             scrolledUnderGlass: true,
             scrolledUnderResetKey: _selectedIndex,
             floatingActions: true,
@@ -251,6 +447,8 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
                   scrollBehavior: _scrollBehavior,
                   useSuperellipse: _useSuperellipse,
                   rtlPreview: _rtlPreview,
+                  showPersistentComposer: _showPersistentComposer,
+                  hideComposerOnScroll: _hideComposerOnScroll,
                   actionMode: _actionMode,
                   seedColors: _seedColors,
                   seedIndex: _seedIndex,
@@ -265,6 +463,12 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
                   onSuperellipseChanged: (v) =>
                       setState(() => _useSuperellipse = v),
                   onRtlChanged: (v) => setState(() => _rtlPreview = v),
+                  onShowPersistentComposerChanged: (v) => setState(() {
+                    _showPersistentComposer = v;
+                    if (!v) _composerExpanded = false;
+                  }),
+                  onHideComposerOnScrollChanged: (v) =>
+                      setState(() => _hideComposerOnScroll = v),
                   onActionModeChanged: (m) => setState(() => _actionMode = m),
                   onSeedChanged: (i) => setState(() => _seedIndex = i),
                   onClearBadge: () => setState(() => _badgeCount = 0),
@@ -278,6 +482,7 @@ class _MorphUiExampleAppState extends State<MorphUiExampleApp> {
               );
             },
           ),
+        ),
         ),
       ),
     );
@@ -368,6 +573,8 @@ class _ControlsTab extends StatelessWidget {
     required this.scrollBehavior,
     required this.useSuperellipse,
     required this.rtlPreview,
+    required this.showPersistentComposer,
+    required this.hideComposerOnScroll,
     required this.actionMode,
     required this.seedColors,
     required this.seedIndex,
@@ -378,6 +585,8 @@ class _ControlsTab extends StatelessWidget {
     required this.onScrollBehaviorChanged,
     required this.onSuperellipseChanged,
     required this.onRtlChanged,
+    required this.onShowPersistentComposerChanged,
+    required this.onHideComposerOnScrollChanged,
     required this.onActionModeChanged,
     required this.onSeedChanged,
     required this.onClearBadge,
@@ -391,6 +600,8 @@ class _ControlsTab extends StatelessWidget {
   final MorphNavScrollBehavior scrollBehavior;
   final bool useSuperellipse;
   final bool rtlPreview;
+  final bool showPersistentComposer;
+  final bool hideComposerOnScroll;
   final _ActionMode actionMode;
   final List<Color> seedColors;
   final int seedIndex;
@@ -401,6 +612,8 @@ class _ControlsTab extends StatelessWidget {
   final ValueChanged<MorphNavScrollBehavior> onScrollBehaviorChanged;
   final ValueChanged<bool> onSuperellipseChanged;
   final ValueChanged<bool> onRtlChanged;
+  final ValueChanged<bool> onShowPersistentComposerChanged;
+  final ValueChanged<bool> onHideComposerOnScrollChanged;
   final ValueChanged<_ActionMode> onActionModeChanged;
   final ValueChanged<int> onSeedChanged;
   final VoidCallback onClearBadge;
@@ -554,6 +767,21 @@ class _ControlsTab extends StatelessWidget {
           subtitle: const Text('Mirror dock, indicator, rail, and glass lighting'),
           value: rtlPreview,
           onChanged: onRtlChanged,
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Persistent Composer'),
+          subtitle: const Text('Show MorphFloatingComposer & tray in bottomAccessory'),
+          value: showPersistentComposer,
+          onChanged: onShowPersistentComposerChanged,
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Hide Composer on Scroll'),
+          subtitle: const Text('Sync composer visibility with compact/hide scroll modes'),
+          value: hideComposerOnScroll,
+          onChanged:
+              showPersistentComposer ? onHideComposerOnScrollChanged : null,
         ),
         const SizedBox(height: 20),
         Text('Seed Color', style: textTheme.titleMedium),
