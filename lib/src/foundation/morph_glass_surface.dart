@@ -232,8 +232,8 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
     );
     final hasGroup = widget.useBackdropGroup && BackdropGroup.of(context) != null;
     return hasGroup
-        ? BackdropFilter.grouped(filter: filter, child: child)
-        : BackdropFilter(filter: filter, child: child);
+        ? BackdropFilter.grouped(key: _surfaceKey, filter: filter, child: child)
+        : BackdropFilter(key: _surfaceKey, filter: filter, child: child);
   }
 
   @override

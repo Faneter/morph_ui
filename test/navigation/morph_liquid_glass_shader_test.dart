@@ -323,4 +323,73 @@ void main() {
       isTrue,
     );
   });
+
+  testWidgets(
+      'toggling MorphGlassSurface glassEffect preserves focus and EditableTextState across BackdropGroup blur and shader',
+      (tester) async {
+    await tester.runAsync(() => MorphLiquidGlassShader.prewarm());
+    MorphLiquidGlassShader.debugIsSupportedOverride = true;
+    MorphLiquidGlassShader.debugFilterBuilderOverride =
+        (_) => ui.ImageFilter.blur(sigmaX: 1.0, sigmaY: 1.0);
+    addTearDown(MorphLiquidGlassShader.debugReset);
+
+    final focusNode = FocusNode();
+    addTearDown(focusNode.dispose);
+    MorphGlassEffect? overrideEffect;
+    late StateSetter hostSetState;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: MorphThemePresets.buildTheme(
+          seedColor: const Color(0xFF007AFF),
+          brightness: Brightness.light,
+          morphTheme: const MorphThemeData(
+            style: MorphUiStyle.cupertino,
+            glassEffect: MorphGlassEffect.shader,
+            enableHaptics: false,
+          ),
+        ),
+        home: Scaffold(
+          body: BackdropGroup(
+            child: StatefulBuilder(
+              builder: (context, setState) {
+                hostSetState = setState;
+                return Center(
+                  child: MorphFloatingComposer(
+                    focusNode: focusNode,
+                    glassEffect: overrideEffect,
+                    hintText: 'Formula',
+                    onTap: () => setState(
+                      () => overrideEffect = MorphGlassEffect.blur,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final stateBefore = tester.state<EditableTextState>(find.byType(EditableText));
+    expect(focusNode.hasFocus, isFalse);
+
+    // Single tap toggles shader -> blur inside onTap; focus and EditableTextState survive.
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+
+    final stateAfterBlur = tester.state<EditableTextState>(find.byType(EditableText));
+    expect(overrideEffect, MorphGlassEffect.blur);
+    expect(focusNode.hasFocus, isTrue);
+    expect(identical(stateBefore, stateAfterBlur), isTrue);
+
+    // Toggling back blur -> shader also preserves focus and EditableTextState.
+    hostSetState(() => overrideEffect = null);
+    await tester.pumpAndSettle();
+
+    final stateAfterShader = tester.state<EditableTextState>(find.byType(EditableText));
+    expect(focusNode.hasFocus, isTrue);
+    expect(identical(stateBefore, stateAfterShader), isTrue);
+  });
 }
