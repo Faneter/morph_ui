@@ -512,9 +512,15 @@ class _MorphFloatingNavBarState extends State<MorphFloatingNavBar>
       ),
     );
 
+    final Widget synced = MorphLiquidGlassLayerSync(
+      enabled: true,
+      filterConfig: filterConfig,
+      child: filtered,
+    );
+
     final clipped = navTheme.useSuperellipse
-        ? ClipRSuperellipse(borderRadius: radius, child: filtered)
-        : ClipRRect(borderRadius: radius, child: filtered);
+        ? ClipRSuperellipse(borderRadius: radius, child: synced)
+        : ClipRRect(borderRadius: radius, child: synced);
 
     final shadowAlpha = isDark ? 0.22 * e : 0.10 * e;
     final blur = 5.0 + 7.0 * e;

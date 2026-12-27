@@ -392,4 +392,241 @@ void main() {
     expect(focusNode.hasFocus, isTrue);
     expect(identical(stateBefore, stateAfterShader), isTrue);
   });
+
+  testWidgets(
+      'shader widgetRect recovers from Cupertino route pop parallax and frame-0 setState',
+      (tester) async {
+    const dpr = 2.0;
+    const pillSize = Size(140, 44);
+    const pillLeft = 16.0;
+    const pillTop = 48.0;
+    tester.view.physicalSize = const Size(390 * dpr, 800 * dpr);
+    tester.view.devicePixelRatio = dpr;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      MorphLiquidGlassShader.debugReset();
+    });
+
+    await tester.runAsync(() => MorphLiquidGlassShader.prewarm());
+    MorphLiquidGlassShader.debugIsSupportedOverride = true;
+    MorphLiquidGlassShader.debugFilterBuilderOverride =
+        (_) => ui.ImageFilter.blur(sigmaX: 1.0, sigmaY: 1.0);
+
+    final recordedRects = <Rect>[];
+    MorphLiquidGlassShader.debugOnConfigureWidgetRect = (rect) {
+      if ((rect.width - pillSize.width * dpr).abs() < 1.0 &&
+          (rect.height - pillSize.height * dpr).abs() < 1.0) {
+        recordedRects.add(rect);
+      }
+    };
+
+    int refreshCount = 0;
+    BuildContext? pushedContext;
+
+    Widget buildHome(BuildContext context) {
+      return StatefulBuilder(
+        builder: (context, setState) {
+          return Scaffold(
+            body: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const SizedBox(height: pillTop),
+                Padding(
+                  padding: const EdgeInsets.only(left: pillLeft),
+                  child: MorphGlassSurface(
+                    borderRadius: BorderRadius.circular(22),
+                    child: SizedBox(
+                      width: pillSize.width,
+                      height: pillSize.height,
+                      child: Center(child: Text('r$refreshCount')),
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(context)
+                        .push<void>(
+                          PageRouteBuilder<void>(
+                            transitionDuration:
+                                const Duration(milliseconds: 350),
+                            reverseTransitionDuration:
+                                const Duration(milliseconds: 350),
+                            pageBuilder: (ctx, _, _) {
+                              pushedContext = ctx;
+                              return const Scaffold(
+                                body: Center(child: Text('Settings')),
+                              );
+                            },
+                            transitionsBuilder:
+                                (_, animation, _, child) {
+                              return SlideTransition(
+                                position: animation.drive(
+                                  Tween<Offset>(
+                                    begin: const Offset(1.0, 0.0),
+                                    end: Offset.zero,
+                                  ),
+                                ),
+                                child: child,
+                              );
+                            },
+                          ),
+                        )
+                        .then((_) {
+                          setState(() => refreshCount += 1);
+                        });
+                  },
+                  child: const Text('Open settings'),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: MorphThemePresets.buildTheme(
+          seedColor: const Color(0xFF007AFF),
+          brightness: Brightness.light,
+          morphTheme: const MorphThemeData(
+            style: MorphUiStyle.cupertino,
+            glassEffect: MorphGlassEffect.shader,
+            enableHaptics: false,
+          ),
+        ),
+        onGenerateRoute: (settings) {
+          return PageRouteBuilder<void>(
+            settings: settings,
+            transitionDuration: const Duration(milliseconds: 350),
+            reverseTransitionDuration: const Duration(milliseconds: 350),
+            pageBuilder: (ctx, _, _) => buildHome(ctx),
+            transitionsBuilder: (_, _, secondaryAnimation, child) {
+              // Mirrors CupertinoPageTransition parallax shift (-1/3 width).
+              return SlideTransition(
+                position: secondaryAnimation.drive(
+                  Tween<Offset>(
+                    begin: Offset.zero,
+                    end: const Offset(-1.0 / 3.0, 0.0),
+                  ),
+                ),
+                child: child,
+              );
+            },
+          );
+        },
+      ),
+    );
+    await tester.pump();
+
+    expect(recordedRects, isNotEmpty);
+    expect(recordedRects.last.left, closeTo(pillLeft * dpr, 1.0));
+    expect(recordedRects.last.top, closeTo(pillTop * dpr, 1.0));
+
+    // Push CupertinoPageRoute so home sits under secondaryAnimation parallax.
+    await tester.tap(find.text('Open settings'));
+    await tester.pumpAndSettle();
+    expect(pushedContext, isNotNull);
+
+    // Pop route: Navigator.push future resolves on frame 0 and calls setState
+    // while the home route is still shifted ~-1/3 screen width.
+    recordedRects.clear();
+    Navigator.of(pushedContext!).pop();
+    await tester.pump();
+    expect(refreshCount, 1);
+    expect(recordedRects.any((r) => r.left < 0), isTrue);
+
+    // Finish pop transition with zero further setState on home screen.
+    await tester.pumpAndSettle();
+    expect(recordedRects.last.left, closeTo(pillLeft * dpr, 1.0));
+    expect(recordedRects.last.top, closeTo(pillTop * dpr, 1.0));
+  });
+
+  testWidgets(
+      'shader widgetRect tracks AnimatedSlide outlasting AnimatedOpacity to final resting rect',
+      (tester) async {
+    const dpr = 2.0;
+    const barSize = Size(240, 48);
+    tester.view.physicalSize = const Size(390 * dpr, 800 * dpr);
+    tester.view.devicePixelRatio = dpr;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      MorphLiquidGlassShader.debugReset();
+    });
+
+    await tester.runAsync(() => MorphLiquidGlassShader.prewarm());
+    MorphLiquidGlassShader.debugIsSupportedOverride = true;
+    MorphLiquidGlassShader.debugFilterBuilderOverride =
+        (_) => ui.ImageFilter.blur(sigmaX: 1.0, sigmaY: 1.0);
+
+    final recordedRects = <Rect>[];
+    MorphLiquidGlassShader.debugOnConfigureWidgetRect = (rect) {
+      if ((rect.width - barSize.width * dpr).abs() < 1.0 &&
+          (rect.height - barSize.height * dpr).abs() < 1.0) {
+        recordedRects.add(rect);
+      }
+    };
+
+    bool hidden = false;
+    late StateSetter hostSetState;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: MorphThemePresets.buildTheme(
+          seedColor: const Color(0xFF007AFF),
+          brightness: Brightness.light,
+          morphTheme: const MorphThemeData(
+            style: MorphUiStyle.cupertino,
+            glassEffect: MorphGlassEffect.shader,
+            enableHaptics: false,
+          ),
+        ),
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: StatefulBuilder(
+              builder: (context, setState) {
+                hostSetState = setState;
+                return AnimatedSlide(
+                  offset: hidden ? const Offset(0, 1.25) : Offset.zero,
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOutCubic,
+                  child: AnimatedOpacity(
+                    opacity: hidden ? 0.0 : 1.0,
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOut,
+                    child: const MorphGlassSurface(
+                      child: SizedBox(
+                        width: 240,
+                        height: 48,
+                        child: Center(child: Text('Dock')),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(recordedRects, isNotEmpty);
+    final idlePhysicalTop = recordedRects.last.top;
+
+    // Hide (slide down past viewport edge).
+    hostSetState(() => hidden = true);
+    await tester.pumpAndSettle();
+
+    // Restore: AnimatedOpacity finishes at 180ms while AnimatedSlide continues to 240ms.
+    recordedRects.clear();
+    hostSetState(() => hidden = false);
+    await tester.pumpAndSettle();
+
+    expect(recordedRects, isNotEmpty);
+    expect(recordedRects.last.top, closeTo(idlePhysicalTop, 1.0));
+  });
 }

@@ -359,51 +359,45 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
     );
 
     final Widget filtered;
-    if (canUseShader) {
-      final dpr = MediaQuery.devicePixelRatioOf(context);
-      final viewInsets = MediaQuery.viewInsetsOf(context);
-      final viewportSize = MediaQuery.sizeOf(context);
-      final positionToken = MorphLiquidGlassShader.positionTokenOf(context);
-      final refractionPx =
-          (widget.shaderRefraction ?? morphTheme.shaderRefraction) * dpr;
-      final bevelPx =
-          (widget.shaderBevelWidth ?? morphTheme.shaderBevelWidth) * dpr;
-      final blurPx =
-          (widget.shaderBlurRadius ?? morphTheme.shaderBlurRadius) * dpr;
-      final dispersionPx =
-          (widget.shaderDispersion ?? morphTheme.shaderDispersion) * dpr;
-      final saturation =
-          widget.shaderSaturation ?? morphTheme.shaderSaturation;
-      final rimIntensity = widget.suppressShaderRim
-          ? 0.0
-          : (widget.shaderRimIntensity ?? morphTheme.shaderRimIntensity);
-      final shader =
-          _shader ??= MorphLiquidGlassShader.program!.fragmentShader();
-
+    final shaderFilterConfig = canUseShader
+        ? MorphLiquidGlassShader.buildFilterConfig(
+            shader: _shader ??= MorphLiquidGlassShader.program!.fragmentShader(),
+            targetKey: _surfaceKey,
+            devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+            isCircle: widget.isCircle,
+            borderRadiusLogical: effectiveRadius.topLeft.x,
+            refraction:
+                (widget.shaderRefraction ?? morphTheme.shaderRefraction) *
+                    MediaQuery.devicePixelRatioOf(context),
+            dispersion:
+                (widget.shaderDispersion ?? morphTheme.shaderDispersion) *
+                    MediaQuery.devicePixelRatioOf(context),
+            rimIntensity: widget.suppressShaderRim
+                ? 0.0
+                : (widget.shaderRimIntensity ?? morphTheme.shaderRimIntensity),
+            isRtl: isRtl,
+            isDark: isDark,
+            useSuperellipse: effectiveUseSuperellipse,
+            blurRadius:
+                (widget.shaderBlurRadius ?? morphTheme.shaderBlurRadius) *
+                    MediaQuery.devicePixelRatioOf(context),
+            bevelWidth:
+                (widget.shaderBevelWidth ?? morphTheme.shaderBevelWidth) *
+                    MediaQuery.devicePixelRatioOf(context),
+            saturation: widget.shaderSaturation ?? morphTheme.shaderSaturation,
+            magnification: widget.shaderMagnification,
+            viewInsets: MediaQuery.viewInsetsOf(context),
+            viewportSize: MediaQuery.sizeOf(context),
+            positionToken: MorphLiquidGlassShader.positionTokenOf(context),
+          )
+        : null;
+    if (shaderFilterConfig != null) {
       // Standalone BackdropFilter (not grouped) whose filterConfig resolves
-      // _surfaceKey's exact global physical-pixel rect at paint time.
+      // _surfaceKey's exact global physical-pixel rect at paint time and stays
+      // synced in addToScene during compositor-only transforms.
       filtered = BackdropFilter(
         key: _surfaceKey,
-        filterConfig: MorphLiquidGlassShader.buildFilterConfig(
-          shader: shader,
-          targetKey: _surfaceKey,
-          devicePixelRatio: dpr,
-          isCircle: widget.isCircle,
-          borderRadiusLogical: effectiveRadius.topLeft.x,
-          refraction: refractionPx,
-          dispersion: dispersionPx,
-          rimIntensity: rimIntensity,
-          isRtl: isRtl,
-          isDark: isDark,
-          useSuperellipse: effectiveUseSuperellipse,
-          blurRadius: blurPx,
-          bevelWidth: bevelPx,
-          saturation: saturation,
-          magnification: widget.shaderMagnification,
-          viewInsets: viewInsets,
-          viewportSize: viewportSize,
-          positionToken: positionToken,
-        ),
+        filterConfig: shaderFilterConfig,
         child: decorated,
       );
     } else {
@@ -415,11 +409,17 @@ class _MorphGlassSurfaceState extends State<MorphGlassSurface> {
       );
     }
 
+    final Widget synced = MorphLiquidGlassLayerSync(
+      enabled: shaderFilterConfig != null,
+      filterConfig: shaderFilterConfig,
+      child: filtered,
+    );
+
     final Widget clipped = widget.isCircle
-        ? ClipOval(child: filtered)
+        ? ClipOval(child: synced)
         : (effectiveUseSuperellipse
-            ? ClipRSuperellipse(borderRadius: effectiveRadius, child: filtered)
-            : ClipRRect(borderRadius: effectiveRadius, child: filtered));
+            ? ClipRSuperellipse(borderRadius: effectiveRadius, child: synced)
+            : ClipRRect(borderRadius: effectiveRadius, child: synced));
 
     return CustomPaint(
       painter: MorphHollowShadowPainter(

@@ -2,7 +2,13 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart'
-    show ImageFilterConfig, ImageFilterContext;
+    show
+        BackdropFilterLayer,
+        ContainerLayer,
+        ImageFilterConfig,
+        ImageFilterContext,
+        Layer,
+        RenderProxyBox;
 import 'package:material_ui/material_ui.dart';
 
 /// Lightweight inherited signal allowing layout containers (such as
@@ -282,31 +288,12 @@ class _MorphLiquidGlassFilterConfig implements ImageFilterConfig {
   @override
   String get debugShortDescription => 'morphLiquidGlassShader';
 
-  @override
-  ui.ImageFilter resolve(ImageFilterContext context) {
-    final ro = targetKey.currentContext?.findRenderObject();
-    final Rect logicalRect;
-    if (ro is RenderBox && ro.hasSize && ro.attached) {
-      logicalRect = MatrixUtils.transformRect(
-        ro.getTransformTo(null),
-        Offset.zero & ro.size,
-      );
-    } else {
-      logicalRect = context.bounds;
-    }
-
-    final physicalRect = Rect.fromLTWH(
-      logicalRect.left * devicePixelRatio,
-      logicalRect.top * devicePixelRatio,
-      logicalRect.width * devicePixelRatio,
-      logicalRect.height * devicePixelRatio,
-    );
-
+  ui.ImageFilter resolveForPhysicalRect(Rect physicalRect, Size localSize) {
     final double cornerRatio;
     if (isCircle) {
       cornerRatio = 0.5;
     } else {
-      final minSide = math.min(context.bounds.width, context.bounds.height);
+      final minSide = math.min(localSize.width, localSize.height);
       cornerRatio = minSide > 0
           ? (borderRadiusLogical / minSide).clamp(0.0, 0.5)
           : 0.5;
@@ -328,6 +315,29 @@ class _MorphLiquidGlassFilterConfig implements ImageFilterConfig {
       magnification: magnification,
     );
     return MorphLiquidGlassShader.buildFilter(shader: shader);
+  }
+
+  @override
+  ui.ImageFilter resolve(ImageFilterContext context) {
+    final ro = targetKey.currentContext?.findRenderObject();
+    final Rect logicalRect;
+    if (ro is RenderBox && ro.hasSize && ro.attached) {
+      logicalRect = MatrixUtils.transformRect(
+        ro.getTransformTo(null),
+        Offset.zero & ro.size,
+      );
+    } else {
+      logicalRect = context.bounds;
+    }
+
+    final physicalRect = Rect.fromLTWH(
+      logicalRect.left * devicePixelRatio,
+      logicalRect.top * devicePixelRatio,
+      logicalRect.width * devicePixelRatio,
+      logicalRect.height * devicePixelRatio,
+    );
+
+    return resolveForPhysicalRect(physicalRect, context.bounds.size);
   }
 
   @override
@@ -375,6 +385,206 @@ class _MorphLiquidGlassFilterConfig implements ImageFilterConfig {
         viewportSize,
         positionToken,
       ]);
+}
+
+/// Keeps a child [BackdropFilter]'s liquid-glass shader `u_rect` uniform
+/// synchronized at **compositor (`addToScene`) time** across ancestor
+/// compositor-only transforms such as route parallax transitions,
+/// [AnimatedSlide], [SlideTransition], and scroll offsets beneath cached
+/// [RepaintBoundary] layers.
+class MorphLiquidGlassLayerSync extends SingleChildRenderObjectWidget {
+  const MorphLiquidGlassLayerSync({
+    super.key,
+    required this.enabled,
+    required this.filterConfig,
+    required super.child,
+  });
+
+  final bool enabled;
+  final ImageFilterConfig? filterConfig;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) {
+    return _RenderMorphLiquidGlassLayerSync(
+      enabled: enabled,
+      filterConfig: filterConfig,
+    );
+  }
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant RenderObject renderObject,
+  ) {
+    final ro = renderObject as _RenderMorphLiquidGlassLayerSync;
+    ro
+      ..enabled = enabled
+      ..filterConfig = filterConfig;
+  }
+}
+
+class _RenderMorphLiquidGlassLayerSync extends RenderProxyBox {
+  _RenderMorphLiquidGlassLayerSync({
+    required this._enabled,
+    required ImageFilterConfig? filterConfig,
+  }) : _filterConfig = filterConfig is _MorphLiquidGlassFilterConfig
+            ? filterConfig
+            : null;
+
+  bool _enabled;
+  set enabled(bool value) {
+    if (_enabled == value) {
+      return;
+    }
+    _enabled = value;
+    if (!_enabled) {
+      layer?.clearConfig();
+    }
+    markNeedsCompositingBitsUpdate();
+    markNeedsPaint();
+  }
+
+  _MorphLiquidGlassFilterConfig? _filterConfig;
+  set filterConfig(ImageFilterConfig? value) {
+    final next = value is _MorphLiquidGlassFilterConfig ? value : null;
+    if (_filterConfig == next) {
+      return;
+    }
+    _filterConfig = next;
+    if (_filterConfig == null) {
+      layer?.clearConfig();
+    }
+    markNeedsPaint();
+  }
+
+  @override
+  _MorphLiquidGlassSyncLayer? get layer =>
+      super.layer as _MorphLiquidGlassSyncLayer?;
+
+  @override
+  bool get alwaysNeedsCompositing =>
+      _enabled && _filterConfig != null && child != null;
+
+  @override
+  void detach() {
+    layer?.clearConfig();
+    super.detach();
+  }
+
+  @override
+  void dispose() {
+    layer?.clearConfig();
+    super.dispose();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final config = _filterConfig;
+    if (!_enabled || config == null || child == null) {
+      layer?.clearConfig();
+      layer = null;
+      super.paint(context, offset);
+      return;
+    }
+
+    final syncLayer = layer ??= _MorphLiquidGlassSyncLayer();
+    final localBounds = offset & size;
+    final logicalGlobalRect = MatrixUtils.transformRect(
+      getTransformTo(null),
+      Offset.zero & size,
+    );
+    final dpr = config.devicePixelRatio;
+    final paintedPhysicalRect = Rect.fromLTWH(
+      logicalGlobalRect.left * dpr,
+      logicalGlobalRect.top * dpr,
+      logicalGlobalRect.width * dpr,
+      logicalGlobalRect.height * dpr,
+    );
+    syncLayer.updateFromPaint(
+      localBounds: localBounds,
+      config: config,
+      paintedPhysicalRect: paintedPhysicalRect,
+    );
+    context.pushLayer(syncLayer, super.paint, offset);
+  }
+}
+
+class _MorphLiquidGlassSyncLayer extends ContainerLayer {
+  Rect? _localBounds;
+  _MorphLiquidGlassFilterConfig? _config;
+  Rect? _syncedPhysicalRect;
+
+  void updateFromPaint({
+    required Rect localBounds,
+    required _MorphLiquidGlassFilterConfig config,
+    required Rect paintedPhysicalRect,
+  }) {
+    _localBounds = localBounds;
+    _config = config;
+    _syncedPhysicalRect = paintedPhysicalRect;
+  }
+
+  void clearConfig() {
+    _localBounds = null;
+    _config = null;
+    _syncedPhysicalRect = null;
+  }
+
+  @override
+  bool get alwaysNeedsAddToScene => true;
+
+  @override
+  void addToScene(ui.SceneBuilder builder) {
+    final config = _config;
+    final localBounds = _localBounds;
+    if (attached &&
+        parent != null &&
+        config != null &&
+        localBounds != null &&
+        !localBounds.isEmpty) {
+      Layer? childLayer = firstChild;
+      BackdropFilterLayer? backdropLayer;
+      while (childLayer != null) {
+        if (childLayer is BackdropFilterLayer) {
+          backdropLayer = childLayer;
+          break;
+        }
+        childLayer = childLayer.nextSibling;
+      }
+
+      if (backdropLayer != null) {
+        final layers = <ContainerLayer>[this];
+        ContainerLayer? ancestor = parent;
+        while (ancestor != null) {
+          layers.add(ancestor);
+          ancestor = ancestor.parent;
+        }
+        final transform = Matrix4.identity();
+        for (int i = layers.length - 1; i > 0; i -= 1) {
+          layers[i].applyTransform(layers[i - 1], transform);
+        }
+        final physicalRect = MatrixUtils.transformRect(transform, localBounds);
+        if (physicalRect.isFinite &&
+            !_rectsClose(physicalRect, _syncedPhysicalRect)) {
+          backdropLayer.filter =
+              config.resolveForPhysicalRect(physicalRect, localBounds.size);
+          _syncedPhysicalRect = physicalRect;
+        }
+      }
+    }
+    addChildrenToScene(builder);
+  }
+
+  static bool _rectsClose(Rect a, Rect? b) {
+    if (b == null) {
+      return false;
+    }
+    const eps = 0.05;
+    return (a.left - b.left).abs() <= eps &&
+        (a.top - b.top).abs() <= eps &&
+        (a.width - b.width).abs() <= eps &&
+        (a.height - b.height).abs() <= eps;
+  }
 }
 
 class _ShaderReadyNotifier extends ChangeNotifier {
