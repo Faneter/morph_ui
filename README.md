@@ -94,7 +94,7 @@ AdaptiveMorphNavScaffold(
 
 - `MorphNavThemeData` / `MorphNavScrollBehavior`: Navigation-specific `ThemeExtension` (scroll behavior, expanded/compact dimensions, margins, droplet lens toggle, rail breakpoint) with optional overrides for global `MorphThemeData` fields.
 - `MorphFloatingNavBar`: Dual-island floating dock built on `MorphGlassSurface`, `MorphSlidingPillController`, `MorphSlidingGestureLayer`, and `MorphActionOrb`, supporting Route A/B overflowing liquid droplets, `BackdropGroup` shared blur, RTL mirroring, and compact icon-only mode.
-- `AdaptiveMorphNavScaffold`: Responsive shell switching between `MorphFloatingNavBar` and `NavigationRail` at `railBreakpoint` (default `600dp`) while preserving body widget state and scroll positions, supporting `extendBodyBehindAppBar`, and publishing insets to both `MorphChromeInsetsScope` and `MorphNavScope` (`topPaddingOf`, `bottomPaddingOf`, `contentPaddingOf`, `chromePaddingOf`).
+- `AdaptiveMorphNavScaffold`: Responsive shell switching between `MorphFloatingNavBar` and `NavigationRail` at `railBreakpoint` (default `600dp`) while preserving body widget state and scroll positions, supporting `extendBodyBehindAppBar`, persistent `bottomAccessory` + `bottomAccessoryTray` slots (`isBottomAccessoryExpanded`, `onDismissBottomAccessory`, `hideAccessoryOnScroll`, `bottomAccessoryGap`, `bottomAccessoryMaxWidth`) with independent soft-keyboard avoidance (leaving the bottom dock stationary behind the keyboard), shared `BackdropGroup` blur, `PopScope`/Escape dismissal, and publishing combined insets to both `MorphChromeInsetsScope` and `MorphNavScope` (`topPaddingOf`, `bottomPaddingOf`, `contentPaddingOf`, `chromePaddingOf`).
 
 ## Controls Suite (`package:morph_ui/controls.dart`)
 
@@ -242,7 +242,7 @@ showMorphToast(
 
 ## Inputs Suite (`package:morph_ui/inputs.dart`)
 
-`inputs.dart` provides dual-style zero-blur select triggers and filter/quick-pill bars:
+`inputs.dart` provides dual-style select triggers, filter/quick-pill bars, floating capsule composers, and upward-growing composer trays:
 
 ```dart
 MorphSelectField<String>(
@@ -265,10 +265,26 @@ MorphFilterChipBar<String>(
     MorphFilterChipOption(value: 'expense', label: 'Expense'),
   ],
 )
+
+MorphFloatingComposer(
+  controller: _composerCtrl,
+  focusNode: _composerFocus,
+  tapRegionGroupId: _groupId,
+  hintText: 'Quick entry: Coffee 15 + Cake 20',
+  onSubmitted: (_) => _submit(),
+)
+
+MorphComposerTray(
+  tapRegionGroupId: _groupId,
+  footer: _quickToolbar,
+  child: _livePreview,
+)
 ```
 
 - `MorphSelectField`: Compact (`40dp`) or regular (`48dp`) dropdown trigger opening `showMorphOptionSheet` (or a custom `onTap`), supporting `active` filter accent, disabled state, ellipsis truncation, deduplicated `Tooltip`/`Semantics`, and RTL mirroring.
 - `MorphFilterChipOption` / `MorphFilterChipBar`: Supports single-select (`selectedValue`), multi-select (`selectedValues`), removable chips (`removable` + `onDeleted`), scrollable horizontal strips, equal-width expanded quick-pill rows (`scrollable: false, expanded: true`), and RTL mirroring.
+- `MorphFloatingComposer` (`kMorphFloatingComposerHeight = 44.0`): Dual-style floating capsule text composer (`MorphGlassSurface` blur/calibrated shader in Cupertino joining any ancestor `BackdropGroup`, zero-blur tonal capsule in Material 3), supporting `leading`/`trailing`, `minLines = 1` to `maxLines = 3`, explicit `keyboardType: TextInputType.text` + `textInputAction: TextInputAction.send` defaults, `tapRegionGroupId` grouping, RTL mirroring, and focus rim feedback.
+- `MorphComposerTray`: Bottom-anchored upward-growing tray container pairing a scrollable `child` preview area with an optional pinned `footer` toolbar and hairline divider, bounded safely by `maxHeight`/`maxHeightFactor` against `viewInsets.bottom`, wrapping content in `ExcludeFocus` (`preventFocusSteal`) and shared `TapRegion` (`tapRegionGroupId`), with `useGlass` toggle and `disableAnimations` degradation.
 
 ## Pickers Suite (`package:morph_ui/pickers.dart`)
 
