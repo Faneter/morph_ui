@@ -317,6 +317,7 @@ class _MorphFloatingComposerState extends State<MorphFloatingComposer> {
       keyboardType: widget.keyboardType,
       textInputAction: widget.textInputAction,
       textCapitalization: widget.textCapitalization,
+      textAlignVertical: TextAlignVertical.center,
       inputFormatters: widget.inputFormatters,
       groupId: effectiveGroupId,
       onChanged: widget.onChanged,
@@ -328,6 +329,12 @@ class _MorphFloatingComposerState extends State<MorphFloatingComposer> {
       decoration: InputDecoration(
         isDense: true,
         isCollapsed: true,
+        filled: false,
+        fillColor: Colors.transparent,
+        hoverColor: Colors.transparent,
+        focusColor: Colors.transparent,
+        contentPadding: EdgeInsets.zero,
+        constraints: const BoxConstraints(),
         border: InputBorder.none,
         focusedBorder: InputBorder.none,
         enabledBorder: InputBorder.none,
@@ -337,6 +344,27 @@ class _MorphFloatingComposerState extends State<MorphFloatingComposer> {
         hintText: widget.hintText,
         hintStyle: resolvedHintStyle,
       ),
+    );
+
+    final isolatedTextField = Theme(
+      data: theme.copyWith(
+        inputDecorationTheme: const InputDecorationTheme(
+          filled: false,
+          fillColor: Colors.transparent,
+          hoverColor: Colors.transparent,
+          focusColor: Colors.transparent,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          disabledBorder: InputBorder.none,
+          errorBorder: InputBorder.none,
+          focusedErrorBorder: InputBorder.none,
+          isDense: true,
+          isCollapsed: true,
+          contentPadding: EdgeInsets.zero,
+        ),
+      ),
+      child: textField,
     );
 
     final row = Row(
@@ -349,7 +377,7 @@ class _MorphFloatingComposerState extends State<MorphFloatingComposer> {
         Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 10.0),
-            child: textField,
+            child: isolatedTextField,
           ),
         ),
         if (widget.trailing != null) ...<Widget>[

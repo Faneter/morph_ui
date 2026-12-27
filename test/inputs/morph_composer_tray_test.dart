@@ -58,33 +58,80 @@ void main() {
     expect(find.byType(Divider), findsOneWidget);
   });
 
-  testWidgets('renders Cupertino glass vs solid card (useGlass: false)',
+  testWidgets('defaults to opaque card in Cupertino and supports opt-in glass',
       (tester) async {
     await tester.pumpWidget(
       wrap(
         style: MorphUiStyle.cupertino,
         child: const MorphComposerTray(
-          useGlass: true,
-          child: Text('Glass tray'),
+          child: Text('Default solid tray'),
         ),
       ),
     );
 
-    expect(find.byType(BackdropFilter), findsOneWidget);
-    expect(find.text('Glass tray'), findsOneWidget);
+    expect(
+      tester.widget<MorphComposerTray>(find.byType(MorphComposerTray)).useGlass,
+      isFalse,
+    );
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(find.text('Default solid tray'), findsOneWidget);
 
     await tester.pumpWidget(
-      wrap(
-        style: MorphUiStyle.cupertino,
-        child: const MorphComposerTray(
-          useGlass: false,
-          child: Text('Solid tray'),
+      MaterialApp(
+        theme: MorphThemePresets.buildTheme(
+          seedColor: const Color(0xFF007AFF),
+          brightness: Brightness.light,
+          morphTheme: const MorphThemeData(
+            style: MorphUiStyle.cupertino,
+            glassEffect: MorphGlassEffect.shader,
+            enableHaptics: false,
+          ),
+        ),
+        home: const Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: MorphComposerTray(
+              useGlass: true,
+              child: Text('Opt-in blur tray'),
+            ),
+          ),
         ),
       ),
     );
 
-    expect(find.byType(BackdropFilter), findsNothing);
-    expect(find.text('Solid tray'), findsOneWidget);
+    final blurSurface =
+        tester.widget<MorphGlassSurface>(find.byType(MorphGlassSurface));
+    expect(blurSurface.glassEffect, MorphGlassEffect.blur);
+    expect(blurSurface.blurSigma, 20.0);
+    expect(find.byType(BackdropFilter), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: MorphThemePresets.buildTheme(
+          seedColor: const Color(0xFF007AFF),
+          brightness: Brightness.light,
+          morphTheme: const MorphThemeData(
+            style: MorphUiStyle.cupertino,
+            glassEffect: MorphGlassEffect.shader,
+            enableHaptics: false,
+          ),
+        ),
+        home: const Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: MorphComposerTray(
+              useGlass: true,
+              glassEffect: MorphGlassEffect.shader,
+              child: Text('Explicit shader tray'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final shaderSurface =
+        tester.widget<MorphGlassSurface>(find.byType(MorphGlassSurface));
+    expect(shaderSurface.glassEffect, MorphGlassEffect.shader);
   });
 
   testWidgets('supports child-only, footer-only, and pinned footer with divider',

@@ -317,4 +317,48 @@ void main() {
     await tester.pump();
     expect(outsideTaps, 1);
   });
+
+  testWidgets('isolates TextField from host filled InputDecorationTheme',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: MorphThemePresets.buildTheme(
+          seedColor: const Color(0xFF007AFF),
+          brightness: Brightness.light,
+          morphTheme: const MorphThemeData(style: MorphUiStyle.cupertino),
+        ).copyWith(
+          inputDecorationTheme: const InputDecorationTheme(
+            filled: true,
+            fillColor: Colors.red,
+            contentPadding: EdgeInsets.all(24),
+            constraints: BoxConstraints(minHeight: 72),
+          ),
+        ),
+        home: const Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: MorphFloatingComposer(
+                hintText: 'Isolated',
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final size = tester.getSize(find.byType(MorphFloatingComposer));
+    expect(size.height, closeTo(kMorphFloatingComposerHeight, 0.5));
+
+    final fieldFinder = find.byType(TextField);
+    final field = tester.widget<TextField>(fieldFinder);
+    expect(field.textAlignVertical, TextAlignVertical.center);
+    expect(field.decoration?.filled, isFalse);
+    expect(field.decoration?.fillColor, Colors.transparent);
+    expect(field.decoration?.contentPadding, EdgeInsets.zero);
+
+    final fieldContext = tester.element(fieldFinder);
+    expect(Theme.of(fieldContext).inputDecorationTheme.filled, isFalse);
+  });
 }

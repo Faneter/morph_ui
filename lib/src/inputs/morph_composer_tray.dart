@@ -41,7 +41,7 @@ class MorphComposerTray extends StatelessWidget {
     this.tapRegionGroupId,
     this.preventFocusSteal = true,
     this.animateSize = true,
-    this.useGlass = true,
+    this.useGlass = false,
     this.style,
     this.glassEffect,
     this.blurSigma,
@@ -102,14 +102,18 @@ class MorphComposerTray extends StatelessWidget {
   final bool animateSize;
 
   /// Whether Cupertino mode renders a frosted/refractive [MorphGlassSurface].
-  /// When `false`, renders an opaque Cupertino card with a hairline rim and
-  /// zero [BackdropFilter].
+  /// Defaults to `false` (matching `MorphAlertDialog` and `MorphBottomSheet`)
+  /// so content-heavy trays render as crisp opaque Cupertino superellipse cards
+  /// with a hairline rim, soft drop shadow, and zero [BackdropFilter].
   final bool useGlass;
 
   /// Optional design style overriding [MorphThemeData.style].
   final MorphUiStyle? style;
 
-  /// Optional glass effect overriding [MorphThemeData.glassEffect].
+  /// Optional glass effect used when [useGlass] is `true`.
+  /// Defaults to [MorphGlassEffect.blur] (heavy frosted blur, `blurSigma ?? 20.0`)
+  /// rather than inheriting [MorphThemeData.glassEffect] so dense text stays
+  /// legible unless [MorphGlassEffect.shader] is explicitly requested.
   final MorphGlassEffect? glassEffect;
 
   /// Optional blur sigma overriding [MorphThemeData.blurSigma].
@@ -292,7 +296,7 @@ class MorphComposerTray extends StatelessWidget {
         );
       }
 
-      final effectiveEffect = glassEffect ?? morphTheme.glassEffect;
+      final effectiveEffect = glassEffect ?? MorphGlassEffect.blur;
       final isShader = effectiveEffect == MorphGlassEffect.shader;
       final List<Color> gradientColors;
       if (backgroundColor != null) {
@@ -304,29 +308,29 @@ class MorphComposerTray extends StatelessWidget {
       } else if (isShader) {
         gradientColors = isDark
             ? <Color>[
-                const Color(0xFF2C2C2E).withValues(alpha: 0.54),
-                const Color(0xFF1C1C1E).withValues(alpha: 0.40),
+                const Color(0xFF2C2C2E).withValues(alpha: 0.74),
+                const Color(0xFF1C1C1E).withValues(alpha: 0.62),
               ]
             : <Color>[
-                Colors.white.withValues(alpha: 0.46),
-                Colors.white.withValues(alpha: 0.34),
+                Colors.white.withValues(alpha: 0.72),
+                Colors.white.withValues(alpha: 0.60),
               ];
       } else {
         gradientColors = isDark
             ? <Color>[
-                const Color(0xFF2C2C2E).withValues(alpha: 0.78),
-                const Color(0xFF1C1C1E).withValues(alpha: 0.66),
+                const Color(0xFF2C2C2E).withValues(alpha: 0.86),
+                const Color(0xFF1C1C1E).withValues(alpha: 0.74),
               ]
             : <Color>[
-                Colors.white.withValues(alpha: 0.78),
-                Colors.white.withValues(alpha: 0.66),
+                Colors.white.withValues(alpha: 0.86),
+                Colors.white.withValues(alpha: 0.76),
               ];
       }
 
       return MorphGlassSurface(
         style: style,
-        glassEffect: glassEffect,
-        blurSigma: blurSigma,
+        glassEffect: effectiveEffect,
+        blurSigma: blurSigma ?? 20.0,
         useSuperellipse: effectiveUseSuperellipse,
         useBackdropGroup: useBackdropGroup,
         borderRadius: effectiveRadius,
